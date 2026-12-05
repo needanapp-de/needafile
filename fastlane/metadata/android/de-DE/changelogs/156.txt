@@ -1,0 +1,1 @@
+• APK-Dateien zeigen in der Detailtabelle und in „Zwei Bereiche“ jetzt das Symbol ihrer App, mit einem kleinen „APK“-Abzeichen. Lässt sich das Symbol nicht lesen (beschädigte Datei, auf einem Server, im Tresor), bleibt das grüne APK-Blatt

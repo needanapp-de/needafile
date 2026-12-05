@@ -133,9 +133,8 @@ private val LIST_ICON_LIMIT = 80.dp
 @Composable
 private fun FileTypeImage(item: FileEntry, size: Dp, tint: Color?) {
     val context = LocalContext.current
-    // a few fixed sizes, so a bigger zoom level loads sharper previews without loading new ones at every step
-    val sizePx = with(LocalDensity.current) { size.roundToPx() }.let { px -> THUMBNAIL_SIZES.firstOrNull { it >= px } ?: THUMBNAIL_SIZES.last() }
-    val key = "${item.path}:${item.modified}:${item.size}:$sizePx"
+    val sizePx = thumbnailSizePx(size)
+    val key = thumbnailKey(item, sizePx)
     var thumbnail by remember(key) { mutableStateOf(ThumbnailCache.get(key)) }
 
     if (item.hasThumbnail()) {
@@ -157,6 +156,33 @@ private fun FileTypeImage(item: FileEntry, size: Dp, tint: Color?) {
             modifier = Modifier.fillMaxSize().padding(symbolInset(size)),
         )
     }
+}
+
+/** A few fixed sizes, so a bigger zoom level loads sharper previews without loading new ones at every step. */
+@Composable
+private fun thumbnailSizePx(size: Dp) = with(LocalDensity.current) { size.roundToPx() }.let { px -> THUMBNAIL_SIZES.firstOrNull { it >= px } ?: THUMBNAIL_SIZES.last() }
+
+private fun thumbnailKey(item: FileEntry, sizePx: Int) = "${item.path}:${item.modified}:${item.size}:$sizePx"
+
+/**
+ * The icon of the app inside an APK file on the phone, loaded in the background and kept with the previews. Null
+ * while it loads, for other files and where it can't be read: a broken or partly downloaded file, on servers, in vaults.
+ */
+@Composable
+internal fun rememberAppIcon(item: FileEntry, size: Dp): ImageBitmap? {
+    val context = LocalContext.current
+    val isApp = !item.isDirectory && item.path.endsWith(".apk", true) && item.hasThumbnail()
+    val sizePx = thumbnailSizePx(size)
+    val key = thumbnailKey(item, sizePx)
+    var icon by remember(key, isApp) { mutableStateOf(if (isApp) ThumbnailCache.get(key) else null) }
+    if (isApp) {
+        LaunchedEffect(key) {
+            if (icon == null) {
+                icon = loadThumbnail(context, item, key, sizePx)
+            }
+        }
+    }
+    return icon
 }
 
 private suspend fun loadThumbnail(context: Context, item: FileEntry, key: String, sizePx: Int): ImageBitmap? {

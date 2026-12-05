@@ -240,7 +240,7 @@ private fun TableRow(
             when {
                 selected -> SelectionMark(Modifier.size(30.dp))
                 item.isDirectory -> Icon(Icons.Filled.Folder, contentDescription = null, tint = colors.primary, modifier = Modifier.size(32.dp))
-                else -> FileSheet(item.name)
+                else -> TableFileSymbol(item)
             }
         }
         Spacer(Modifier.width(10.dp))
@@ -273,6 +273,13 @@ private fun dayAndTime(context: Context, modified: Long): Pair<String, String> {
     if (modified <= 0) return "" to ""
     val calendar = Calendar.getInstance(Locale.ENGLISH).apply { timeInMillis = modified }
     return columnDate(context, calendar) to DateFormat.format(context.timePattern(), calendar).toString()
+}
+
+/** The app's own icon for APK files on the phone, the sheet of the file's kind for everything else. */
+@Composable
+private fun TableFileSymbol(item: FileEntry) {
+    val appIcon = rememberAppIcon(item, APP_ICON)
+    if (appIcon != null) AppIconWithTag(appIcon, item.name, APP_ICON, Modifier.size(APP_ICON_BOX)) else FileSheet(item.name)
 }
 
 /**
@@ -406,6 +413,8 @@ private val ROW_END = 14.dp
 private val ICON_SLOT = 40.dp
 private val COLUMN_GAP = 10.dp
 private val SHEET_WIDTH = 28.dp
+private val APP_ICON = 30.dp
+private val APP_ICON_BOX = 34.dp
 private val SHEET_HEIGHT = 34.dp
 private val BAND_HEIGHT = 11.dp
 private val SPACE_BAR = 44.dp

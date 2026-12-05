@@ -1,6 +1,7 @@
 package de.needanapp.needafile.files
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,13 +28,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.needanapp.needafile.R
@@ -131,15 +142,20 @@ fun TypeBadge(item: FileEntry, marked: Boolean, modifier: Modifier = Modifier, i
             )
 
             else -> {
-                val color = typeColor(item.name)
-                val tag = typeTag(item.name)
-                // dark letters on the light colors, white ones on the dark: whichever stands out more
-                val text = if (color.luminance() > BADGE_TEXT_SWITCH) Color.Black else Color.White
-                Box(Modifier.size(BADGE_WIDTH, BADGE_HEIGHT).clip(shape).background(color), contentAlignment = Alignment.Center) {
-                    if (tag.isEmpty()) {
-                        Icon(typeIcon(item.name), contentDescription = null, tint = text, modifier = Modifier.size(16.dp))
-                    } else {
-                        Text(tag, color = text, fontSize = if (tag.length > 3) 9.sp else 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, letterSpacing = 0.sp)
+                val appIcon = rememberAppIcon(item, BADGE_APP_ICON)
+                if (appIcon != null) {
+                    AppIconWithTag(appIcon, item.name, BADGE_APP_ICON, Modifier.size(BADGE_WIDTH, BADGE_HEIGHT).padding(start = 3.dp, top = 1.dp))
+                } else {
+                    val color = typeColor(item.name)
+                    val tag = typeTag(item.name)
+                    // dark letters on the light colors, white ones on the dark: whichever stands out more
+                    val text = if (color.luminance() > BADGE_TEXT_SWITCH) Color.Black else Color.White
+                    Box(Modifier.size(BADGE_WIDTH, BADGE_HEIGHT).clip(shape).background(color), contentAlignment = Alignment.Center) {
+                        if (tag.isEmpty()) {
+                            Icon(typeIcon(item.name), contentDescription = null, tint = text, modifier = Modifier.size(16.dp))
+                        } else {
+                            Text(tag, color = text, fontSize = if (tag.length > 3) 9.sp else 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, letterSpacing = 0.sp)
+                        }
                     }
                 }
             }
@@ -147,8 +163,54 @@ fun TypeBadge(item: FileEntry, marked: Boolean, modifier: Modifier = Modifier, i
     }
 }
 
+/**
+ * The icon of the app in an APK file with the extension on a small tag at its lower right, so it still reads as a file
+ * of that kind. A narrow gap is cut out around the tag, so it stands apart from the icon on any background.
+ */
+@Composable
+internal fun AppIconWithTag(icon: ImageBitmap, name: String, iconSize: Dp, modifier: Modifier = Modifier) {
+    val tag = typeTag(name)
+    val color = typeColor(name)
+    val text = if (color.luminance() > BADGE_TEXT_SWITCH) Color.Black else Color.White
+    // part of the symbol, so it keeps its size at any font size
+    val letters = with(LocalDensity.current) { APP_TAG_LETTERS.toSp() }
+    Box(modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
+        Image(icon, contentDescription = null, modifier = Modifier.size(iconSize))
+        if (tag.isNotEmpty()) {
+            Text(
+                tag,
+                color = text,
+                fontSize = letters,
+                lineHeight = letters,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.sp,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .drawBehind {
+                        val gap = APP_TAG_GAP.toPx()
+                        drawRoundRect(
+                            Color.Black,
+                            topLeft = Offset(-gap, -gap),
+                            size = Size(size.width + 2 * gap, size.height + 2 * gap),
+                            cornerRadius = CornerRadius(APP_TAG_CORNER.toPx() + gap),
+                            blendMode = BlendMode.Clear,
+                        )
+                    }
+                    .background(color, RoundedCornerShape(APP_TAG_CORNER))
+                    .padding(horizontal = 3.dp, vertical = 1.dp),
+            )
+        }
+    }
+}
+
 private val BADGE_WIDTH = 36.dp
 private val BADGE_HEIGHT = 26.dp
+private val BADGE_APP_ICON = 24.dp
+private val APP_TAG_LETTERS = 7.5.dp
+private val APP_TAG_GAP = 1.5.dp
+private val APP_TAG_CORNER = 3.dp
 private const val MAX_TAG = 4
 private const val DARK_SURFACE = 0.5f
 private const val DARK_LIGHTENING = 0.35f

@@ -1,0 +1,1 @@
+• APK files now show their app's icon in the detail table and in "Two panes", with a small "APK" tag. Where the icon can't be read (broken file, on a server, in a vault), the green APK sheet stays
