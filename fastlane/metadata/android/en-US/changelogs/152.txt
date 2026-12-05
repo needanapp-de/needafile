@@ -1,0 +1,1 @@
+• Vaults: if a vault's key file asks for an excessive amount of memory to unlock, needafile refuses it with a message instead of crashing

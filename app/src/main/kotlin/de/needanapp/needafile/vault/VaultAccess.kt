@@ -6,6 +6,7 @@ import org.cryptomator.cryptolib.api.Cryptor
 import org.cryptomator.cryptolib.api.CryptorProvider
 import org.cryptomator.cryptolib.api.InvalidPassphraseException
 import org.cryptomator.cryptolib.api.Masterkey
+import org.cryptomator.cryptolib.common.MasterkeyFile
 import org.cryptomator.cryptolib.common.MasterkeyFileAccess
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -37,6 +38,14 @@ object VaultAccess {
     private const val KEY_FILE_VERSION = 999
     private const val KEY_SCHEME = "masterkeyfile:"
     private const val BACKUP_SUFFIX = ".bkup"
+
+    /**
+     * Cryptomator derives the key with scrypt at N = 2^15 and r = 8, which takes 32 MiB; four times that is still
+     * accepted. The key file names these numbers itself and cryptolib 2.2.0 only checks them from below, so a made-up
+     * file could ask for a gigabyte and end the app with OutOfMemoryError.
+     */
+    private const val MAX_SCRYPT_MEMORY = 128L * 1024 * 1024
+    private const val MAX_SCRYPT_BLOCK_SIZE = 64
 
     private val random = SecureRandom()
     private val keyFiles get() = MasterkeyFileAccess(ByteArray(0), random)
@@ -87,6 +96,7 @@ object VaultAccess {
     fun changePassword(storage: VaultStorage, oldPassword: CharSequence, newPassword: CharSequence) {
         val keyFile = readLayout(storage).keyFile
         val oldBytes = storage.readBytes(keyFile)
+        checkKeyCost(oldBytes)
         val newBytes = try {
             keyFiles.changePassphrase(oldBytes, oldPassword, newPassword)
         } catch (e: InvalidPassphraseException) {
@@ -156,6 +166,7 @@ object VaultAccess {
 
     private fun loadKey(storage: VaultStorage, keyFile: String, password: CharSequence): Masterkey {
         val bytes = storage.readBytes(keyFile)
+        checkKeyCost(bytes)
         return try {
             keyFiles.load(ByteArrayInputStream(bytes), password)
         } catch (e: InvalidPassphraseException) {
@@ -166,6 +177,20 @@ object VaultAccess {
             throw VaultException(R.string.vault_damaged, cause = e)
         } catch (e: IllegalArgumentException) {
             throw VaultException(R.string.vault_damaged, cause = e)
+        }
+    }
+
+    /** Refuses a key file whose scrypt parameters would need more than [MAX_SCRYPT_MEMORY], before deriving anything. */
+    private fun checkKeyCost(keyFileBytes: ByteArray) {
+        val file = try {
+            ByteArrayInputStream(keyFileBytes).reader(Charsets.UTF_8).use { MasterkeyFile.read(it) }
+        } catch (e: IOException) {
+            throw VaultException(R.string.vault_damaged, cause = e)
+        }
+        // scrypt's largest array takes 128 * r * N bytes; r is checked first, so the product can't overflow
+        val blockSize = file.scryptBlockSize
+        if (blockSize > MAX_SCRYPT_BLOCK_SIZE || 128L * blockSize * file.scryptCostParam > MAX_SCRYPT_MEMORY) {
+            throw VaultException(R.string.vault_key_too_costly)
         }
     }
 

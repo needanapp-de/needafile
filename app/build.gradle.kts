@@ -233,6 +233,8 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.cryptofs)
+    // cryptofs brings a newer cryptolib along, but the tests have to check the one the app ships
+    testImplementation(libs.cryptolib) { version { strictly(libs.versions.cryptolib.get()) } }
     testImplementation(libs.orgjson)
 
     // image viewer and editor

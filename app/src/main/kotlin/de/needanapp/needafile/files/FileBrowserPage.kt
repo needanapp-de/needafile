@@ -459,7 +459,7 @@ private fun <S : Any> rememberFolderScroll(
  * folder couldn't be read, a way to try again; while a password or a certificate is asked for, nothing.
  */
 @Composable
-private fun StatusFooter(model: FileBrowserModel, isEmpty: Boolean, isSearching: Boolean) {
+internal fun StatusFooter(model: FileBrowserModel, isEmpty: Boolean, isSearching: Boolean) {
     val path = model.currentPath
     when {
         !isEmpty -> Unit
@@ -506,7 +506,7 @@ private fun StatusFooter(model: FileBrowserModel, isEmpty: Boolean, isSearching:
 
 /** The open folder is a locked vault: its files are encrypted, the button asks for the password. */
 @Composable
-private fun LockedVaultBanner(onUnlock: () -> Unit) {
+internal fun LockedVaultBanner(onUnlock: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Row(
         Modifier
@@ -944,7 +944,7 @@ private fun GalleryCell(item: FileEntry, selected: Boolean, asCard: Boolean, isD
 private val GALLERY_CARD_RADIUS = 12.dp
 
 /** How faded entries are that a running deletion is about to take. */
-private const val DELETING_ALPHA = 0.5f
+internal const val DELETING_ALPHA = 0.5f
 private const val NAME_STRIP_ALPHA = 0.88f
 private const val BADGE_ALPHA = 0.5f
 private const val SELECTED_TINT_ALPHA = 0.35f

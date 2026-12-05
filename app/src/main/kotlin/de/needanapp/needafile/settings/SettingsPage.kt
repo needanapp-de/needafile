@@ -29,11 +29,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.needanapp.design.components.BottomPillSpacer
+import de.needanapp.design.components.ChoiceTile
 import de.needanapp.design.components.ListRow
 import de.needanapp.design.components.SettingsGroup
 import de.needanapp.design.components.TileGrid
@@ -43,6 +45,7 @@ import de.needanapp.design.settings.AppearanceSettings
 import de.needanapp.design.theme.DesignStyle
 import de.needanapp.design.theme.ThemeSettings
 import de.needanapp.needafile.R
+import de.needanapp.needafile.files.BrowserLayout
 import de.needanapp.needafile.about.AboutActivity
 import de.needanapp.needafile.backup.ExportBackupFlow
 import de.needanapp.needafile.backup.ImportBackupFlow
@@ -109,6 +112,7 @@ private fun SettingsList(
 
     var pressBackTwice by remember { mutableStateOf(config.pressBackTwice) }
     var swipePages by remember { mutableStateOf(config.swipePages) }
+    var browserLayout by remember { mutableStateOf(BrowserLayout.of(config.browserLayout)) }
     var autoGallery by remember { mutableStateOf(config.autoGallery) }
     var skipDeleteConfirmation by remember { mutableStateOf(config.skipDeleteConfirmation) }
     var isProtected by remember { mutableStateOf(Protections.get(activity, ProtectionKind.APP) != null) }
@@ -189,6 +193,18 @@ private fun SettingsList(
                             skipDeleteConfirmation = value
                             config.skipDeleteConfirmation = value
                         }, shape, m, Icons.Outlined.DeleteForever, iconInCircle = true)
+                    },
+                )
+                // on trial: the files page as a tree or as two panes
+                label(stringResource(R.string.layout_title))
+                line(
+                    BrowserLayout.entries.map<BrowserLayout, @Composable (Modifier, Shape) -> Unit> { option ->
+                        { m, shape ->
+                            ChoiceTile(stringResource(option.label), browserLayout == option, {
+                                browserLayout = option
+                                config.browserLayout = option.id
+                            }, shape, m, option.icon, stacked = true, iconInCircle = true)
+                        }
                     },
                 )
                 label(stringResource(R.string.security))

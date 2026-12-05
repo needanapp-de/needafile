@@ -10,6 +10,7 @@
     <string name="vault_locked">The vault is locked</string>
     <string name="vault_wrong_password">Wrong password</string>
     <string name="vault_damaged">The vault\'s files are damaged or incomplete</string>
+    <string name="vault_key_too_costly">This vault asks for more memory to unlock than needafile allows. Its key file may have been tampered with</string>
     <string name="vault_hub_unsupported">Vaults of Cryptomator Hub aren\'t supported</string>
     <string name="vault_unsupported_format">Vault format %d isn\'t supported, only 7 and 8 (Cryptomator 1.5 and newer)</string>
     <string name="vault_unsupported_cipher">The vault\'s encryption (%s) isn\'t supported</string>

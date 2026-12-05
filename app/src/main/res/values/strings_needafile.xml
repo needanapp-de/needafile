@@ -745,4 +745,22 @@
     <string name="onboarding_start">Let’s go</string>
     <string name="onboarding_show">Show introduction</string>
     <string name="onboarding_show_summary">Access, notifications and appearance step by step</string>
+    <!-- file layouts on trial -->
+    <string name="layout_title">File layout (trial)</string>
+    <string name="layout_standard">Standard</string>
+    <string name="layout_outline">Outline</string>
+    <string name="layout_dual">Two panes</string>
+    <string name="outline_collapse_all">Collapse all folders</string>
+    <string name="outline_enter_folder">Go into this folder</string>
+    <string name="outline_loading">Loading…</string>
+    <string name="dual_pick_place">Choose a place for this pane</string>
+    <string name="dual_open_here">Open here</string>
+    <string name="dual_parent_folder">Parent folder</string>
+    <string name="dual_copy">Copy</string>
+    <string name="dual_move">Move</string>
+    <string name="dual_swap">Swap panes</string>
+    <string name="dual_new_folder">New</string>
+    <string name="dual_pack">Pack</string>
+    <string name="dual_pane_summary">%1$s · %2$s</string>
+    <string name="dual_marked_summary">%1$d of %2$d marked · %3$s</string>
 </resources>

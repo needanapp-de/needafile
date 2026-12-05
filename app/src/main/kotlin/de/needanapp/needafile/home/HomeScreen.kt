@@ -40,6 +40,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.coerceAtLeast
@@ -65,6 +67,8 @@ import de.needanapp.needafile.archive.isArchivePath
 import de.needanapp.needafile.core.FileEntry
 import de.needanapp.needafile.core.hideKeyboard
 import de.needanapp.needafile.core.toast
+import de.needanapp.needafile.files.BrowserLayout
+import de.needanapp.needafile.files.DualPanePage
 import de.needanapp.needafile.files.FileAction
 import de.needanapp.needafile.files.FileBrowserModel
 import de.needanapp.needafile.files.FileBrowserPage
@@ -74,6 +78,7 @@ import de.needanapp.needafile.files.FileInfoCard
 import de.needanapp.needafile.files.FileOperations
 import de.needanapp.needafile.files.FolderPick
 import de.needanapp.needafile.files.InfoFold
+import de.needanapp.needafile.files.OutlinePage
 import de.needanapp.needafile.files.PasteBar
 import de.needanapp.needafile.files.PlacesPage
 import de.needanapp.needafile.files.SearchFilterRows
@@ -152,6 +157,7 @@ fun HomeScreen(activity: HomeActivity, model: FileBrowserModel, themeSettings: T
     val page = if (inSettings) HomePage.SETTINGS else HomePage.entries[pagerState.settledPage]
     // read again when the settings close, where it is switched
     val swipePages = remember(inSettings) { activity.config.swipePages }
+    val layout = remember(inSettings) { BrowserLayout.of(activity.config.browserLayout) }
     // a sideways swipe that doesn't change the page mustn't end as a tap on the entry under the finger
     val swallowedSwipe = rememberDraggableState { }
     var dialog by remember { mutableStateOf<FileDialog?>(null) }
@@ -269,6 +275,14 @@ fun HomeScreen(activity: HomeActivity, model: FileBrowserModel, themeSettings: T
             item.path.isArchiveFile() -> model.open(archiveRootPath(item.path))
             // a vault picture: the viewer swipes through the folder's others, decrypting them as they come
             item.path.isVaultPath() && Viewers.isImage(item.name) -> Viewers.openVaultPictures(activity, model.shownInOrder(activity), item)
+            else -> operations.openFile(item) { Viewers.openOrHandOver(activity, it, single = item.path.isVirtualPath()) }
+        }
+    }
+
+    /** A file of the lower pane of the two-pane layout; vault pictures swipe through the pane's others. */
+    fun openPaneFile(item: FileEntry, shown: List<FileEntry>) {
+        when {
+            item.path.isVaultPath() && Viewers.isImage(item.name) -> Viewers.openVaultPictures(activity, shown.filterNot { it.isDirectory }, item)
             else -> operations.openFile(item) { Viewers.openOrHandOver(activity, it, single = item.path.isVirtualPath()) }
         }
     }
@@ -399,6 +413,10 @@ fun HomeScreen(activity: HomeActivity, model: FileBrowserModel, themeSettings: T
     if (infoItems != null) lastInfo.items = infoItems
     var infoFold by remember { mutableStateOf(InfoFold.DETAILS) }
     LaunchedEffect(infoItems) { infoFold = InfoFold.DETAILS }
+    // how far up the card reaches from the bottom, for the outline to move the file above it
+    val density = LocalDensity.current
+    var infoCardHeight by remember { mutableStateOf(0.dp) }
+    LaunchedEffect(infoItems == null) { if (infoItems == null) infoCardHeight = 0.dp }
     // and goes when the files show something else
     LaunchedEffect(model.currentPath, page) { if (dialog is FileDialog.Info) dialog = null }
     fun closeInfo() {
@@ -599,7 +617,9 @@ fun HomeScreen(activity: HomeActivity, model: FileBrowserModel, themeSettings: T
                         fold = infoFold,
                         onBack = { if (infoFold == InfoFold.MORE) infoFold = InfoFold.DETAILS else closeInfo() },
                         visible = infoItems != null,
-                        modifier = Modifier.align(Alignment.BottomCenter),
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .onSizeChanged { if (infoItems != null) infoCardHeight = with(density) { it.height.toDp() } },
                     )
                 }
             }
@@ -638,6 +658,30 @@ fun HomeScreen(activity: HomeActivity, model: FileBrowserModel, themeSettings: T
                         onShowTabPath = { index, chip -> tabPath = TabPathRequest(index, chip) },
                         onAddServer = { showServerDialog(null, openAfterwards = true) },
                         onAddVault = { createVault() },
+                    )
+                } else if (pick == null && model.searchResults == null && layout == BrowserLayout.OUTLINE) {
+                    OutlinePage(
+                        model = model,
+                        contentPadding = padding,
+                        nestedScrollConnection = pillScroll.nestedScrollConnection,
+                        extraBottomSpace = (if (showsClipboard) PASTE_BAR_SPACE.dp else 0.dp) + selectionCardSpace,
+                        infoPaths = infoItems.orEmpty().mapTo(HashSet()) { it.path },
+                        infoCardHeight = if (infoItems != null) infoCardHeight else 0.dp,
+                        onItemClick = ::onItemClick,
+                        onItemLongClick = ::onItemLongClick,
+                        onShowInfo = { dialog = FileDialog.Info(listOf(it)) },
+                        onShowTabPath = { index, chip -> tabPath = TabPathRequest(index, chip) },
+                    )
+                } else if (pick == null && model.searchResults == null && layout == BrowserLayout.DUAL) {
+                    DualPanePage(
+                        model = model,
+                        operations = operations,
+                        contentPadding = padding,
+                        extraBottomSpace = if (showsClipboard) PASTE_BAR_SPACE.dp else 0.dp,
+                        onOpenItem = ::onItemClick,
+                        onOpenFile = ::openPaneFile,
+                        onShowInfo = { dialog = FileDialog.Info(it) },
+                        show = { dialog = it },
                     )
                 } else FileBrowserPage(
                     model = model,

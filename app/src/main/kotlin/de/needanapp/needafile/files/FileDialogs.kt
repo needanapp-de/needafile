@@ -61,7 +61,8 @@ sealed interface FileDialog {
 
     /** The "+" button: new folder, file, tab or server. */
     data object Create : FileDialog
-    data class NewItem(val isFolder: Boolean) : FileDialog
+    /** A new folder or file, in [parentPath] or else the open folder. */
+    data class NewItem(val isFolder: Boolean, val parentPath: String? = null) : FileDialog
     data class Rename(val item: FileEntry) : FileDialog
     data class RenameMany(val items: List<FileEntry>) : FileDialog
     data class Delete(val items: List<FileEntry>) : FileDialog
@@ -100,7 +101,7 @@ fun FileDialogHost(
         null -> Unit
         FileDialog.Options -> FolderOptionsSheet(model, onDismiss, show)
         FileDialog.Create -> CreateSheet(model, onDismiss, show, onAddServer)
-        is FileDialog.NewItem -> NewItemDialog(dialog.isFolder, model, operations, onDismiss)
+        is FileDialog.NewItem -> NewItemDialog(dialog.isFolder, dialog.parentPath ?: model.currentPath, operations, onDismiss)
         is FileDialog.Rename -> RenameDialog(dialog.item, operations, onDismiss)
         is FileDialog.RenameMany -> RenameManySheet(dialog.items, operations, onDismiss)
         is FileDialog.Delete -> DeleteDialog(dialog.items, operations, onDismiss)
@@ -276,8 +277,7 @@ private fun CreateSheet(model: FileBrowserModel, onDismiss: () -> Unit, show: (F
 }
 
 @Composable
-private fun NewItemDialog(isFolder: Boolean, model: FileBrowserModel, operations: FileOperations, onDismiss: () -> Unit) {
-    val parent = model.currentPath
+private fun NewItemDialog(isFolder: Boolean, parent: String, operations: FileOperations, onDismiss: () -> Unit) {
     TextInputDialog(
         title = stringResource(if (isFolder) R.string.create_new_folder else R.string.create_new_file_title),
         label = stringResource(if (isFolder) R.string.folder_name else R.string.filename),

@@ -1,0 +1,2 @@
+• New file layouts to try, chosen in Settings under "File layout (trial)": "Outline" opens folders in place and moves a tapped file above its info card, "Two panes" shows two folders above each other for copying and moving
+• Long file names wrap there after "_", "-" and dots, never before the extension

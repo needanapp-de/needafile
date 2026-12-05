@@ -101,6 +101,9 @@ class Config(private val context: Context) {
     /** Every view shows each entry as a card of its own. */
     var listAsCards by flag(SettingKeys.CARDS, true)
 
+    /** How the files page is laid out, one of [de.needanapp.needafile.files.BrowserLayout]'s ids (on trial). */
+    var browserLayout by number(SettingKeys.BROWSER_LAYOUT, 0)
+
     /** A date pattern, one of DATE_PATTERNS; by default the one closest to the phone's. */
     var dateFormat: String
         get() = prefs.getString(SettingKeys.DATE_PATTERN, null) ?: context.defaultDatePattern()
@@ -119,6 +122,11 @@ class Config(private val context: Context) {
         get() = prefs.getString(SettingKeys.HOME_FOLDER, null)?.takeIf { File(it).isDirectory } ?: context.internalStorage
         set(value) = prefs.edit().putString(SettingKeys.HOME_FOLDER, value).apply()
 
+
+    /** The folder the lower pane of the two-pane layout showed last; the home folder at first. */
+    var secondPanePath: String
+        get() = prefs.getString(SettingKeys.SECOND_PANE, null) ?: homeFolder
+        set(value) = prefs.edit().putString(SettingKeys.SECOND_PANE, value).apply()
 
     /** The folder copied into last time; for a folder inside a vault the vault itself, never a decrypted path. */
     var lastCopyPath: String
@@ -280,6 +288,8 @@ object SettingKeys {
     const val AUTO_GALLERY = "list.auto_gallery"
     const val GRID_NAMES = "list.grid_names"
     const val CARDS = "list.cards"
+    const val BROWSER_LAYOUT = "list.layout"
+    const val SECOND_PANE = "places.second_pane"
     const val DATE_PATTERN = "time.date_pattern"
     const val CLOCK_24 = "time.clock_24"
     const val HOME_FOLDER = "places.home"

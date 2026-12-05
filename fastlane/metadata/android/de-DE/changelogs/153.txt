@@ -1,0 +1,2 @@
+• Neue Dateiansichten zum Ausprobieren, wählbar in den Einstellungen unter „Dateiansicht (Test)“: „Gliederung“ klappt Ordner an Ort und Stelle auf und rückt eine angetippte Datei über ihre Infokarte, „Zwei Bereiche“ zeigt zwei Ordner übereinander zum Kopieren und Verschieben
+• Lange Dateinamen brechen dort nach „_“, „-“ und Punkten um, nie vor der Endung

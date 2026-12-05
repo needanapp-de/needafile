@@ -527,6 +527,18 @@ class FileBrowserModel : ViewModel() {
         return true
     }
 
+    /** Where going up from [path] leads, as [goUp] does for the open folder; null at the root of its location. */
+    fun upFrom(path: String): String? {
+        val root = locationRoot(path).trimEnd('/')
+        val trimmed = path.trimEnd('/')
+        return when {
+            trimmed.length > root.length -> trimmed.substringBeforeLast('/').ifEmpty { "/" }
+            path.isArchivePath() -> parentFolder(path.getArchiveLocation())
+            path.isVaultPath() -> parentFolder(path.getVaultLocation())
+            else -> null
+        }
+    }
+
     /** The folder holding [path], on the phone, on a server or in an archive. */
     private fun parentFolder(path: String): String = if (path.isVirtualPath()) {
         buildVirtualPathLike(path, getRemoteParentPath(path.getVirtualInnerPath()))

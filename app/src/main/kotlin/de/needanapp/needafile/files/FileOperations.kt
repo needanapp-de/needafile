@@ -580,12 +580,24 @@ class FileOperations(
         val confirmLabel = if (isCopy) R.string.copy_here else R.string.move_here
         requestDialog(FileDialog.PickFolder(FolderPick(title, confirmLabel, start, allowServers = !isOnRoot) { destination ->
             config.lastCopyPath = destination
-            when {
-                destination.isVirtualPath() || first.path.isVirtualPath() -> copyMoveWithServer(files, destination, isCopy)
-                activity.needsRoot(destination) || isOnRoot -> copyMoveRootItems(files, destination, isCopy)
-                else -> localCopy.copyMove(files, destination, isCopy) { model.clearSelection() }
-            }
+            copyMoveInto(files, destination, isCopy)
         }))
+    }
+
+    /** Copies or moves [items] into [destination] right away, on the phone, with root or with a server. */
+    fun copyMoveInto(items: List<FileEntry>, destination: String, isCopy: Boolean) {
+        if (items.isEmpty()) return
+        val files = ArrayList(items)
+        val first = files.first()
+        val isOnRoot = !first.path.isVirtualPath() && activity.needsRoot(first.path)
+        when {
+            destination.isArchivePath() || (!isCopy && first.path.isArchivePath()) -> activity.toast(R.string.archive_read_only)
+            files.any { destination == it.path || destination.startsWith("${it.path}/") } || files.all { it.parentPath == destination } ->
+                activity.toast(R.string.source_and_destination_same)
+            destination.isVirtualPath() || first.path.isVirtualPath() -> copyMoveWithServer(files, destination, isCopy)
+            activity.needsRoot(destination) || isOnRoot -> copyMoveRootItems(files, destination, isCopy)
+            else -> localCopy.copyMove(files, destination, isCopy) { model.clearSelection() }
+        }
     }
 
     /** The folder copied into last time, if it is still there; a server counts while it is saved. */

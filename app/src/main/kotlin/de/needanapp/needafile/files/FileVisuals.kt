@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -111,7 +112,7 @@ internal fun FileEntry.hasThumbnail() = when {
  * types are plain outlined symbols without an area behind them. A selected entry shows a check mark instead.
  */
 @Composable
-fun FileIcon(item: FileEntry, selected: Boolean, size: Dp, shape: Shape, modifier: Modifier = Modifier) {
+fun FileIcon(item: FileEntry, selected: Boolean, size: Dp, shape: Shape, modifier: Modifier = Modifier, tint: Color? = null) {
     val colors = MaterialTheme.colorScheme
     Box(modifier.size(size).clip(shape), contentAlignment = Alignment.Center) {
         when {
@@ -119,7 +120,7 @@ fun FileIcon(item: FileEntry, selected: Boolean, size: Dp, shape: Shape, modifie
 
             item.isDirectory -> Icon(Icons.Outlined.Folder, contentDescription = null, tint = colors.primary, modifier = Modifier.fillMaxSize().padding(symbolInset(size)))
 
-            else -> FileTypeImage(item, size)
+            else -> FileTypeImage(item, size, tint)
         }
     }
 }
@@ -130,7 +131,7 @@ private fun symbolInset(size: Dp) = if (size > LIST_ICON_LIMIT) size / 5 else si
 private val LIST_ICON_LIMIT = 80.dp
 
 @Composable
-private fun FileTypeImage(item: FileEntry, size: Dp) {
+private fun FileTypeImage(item: FileEntry, size: Dp, tint: Color?) {
     val context = LocalContext.current
     // a few fixed sizes, so a bigger zoom level loads sharper previews without loading new ones at every step
     val sizePx = with(LocalDensity.current) { size.roundToPx() }.let { px -> THUMBNAIL_SIZES.firstOrNull { it >= px } ?: THUMBNAIL_SIZES.last() }
@@ -152,7 +153,7 @@ private fun FileTypeImage(item: FileEntry, size: Dp) {
         Icon(
             remember(item.name) { typeIcon(item.name) },
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.secondary,
+            tint = tint ?: MaterialTheme.colorScheme.secondary,
             modifier = Modifier.fillMaxSize().padding(symbolInset(size)),
         )
     }

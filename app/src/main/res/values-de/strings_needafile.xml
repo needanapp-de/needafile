@@ -743,4 +743,22 @@
     <string name="onboarding_start">Los geht’s</string>
     <string name="onboarding_show">Einführung zeigen</string>
     <string name="onboarding_show_summary">Zugriff, Benachrichtigungen und Aussehen Schritt für Schritt</string>
+    <!-- Dateiansichten zum Ausprobieren -->
+    <string name="layout_title">Dateiansicht (Test)</string>
+    <string name="layout_standard">Standard</string>
+    <string name="layout_outline">Gliederung</string>
+    <string name="layout_dual">Zwei Bereiche</string>
+    <string name="outline_collapse_all">Alle Ordner einklappen</string>
+    <string name="outline_enter_folder">In diesen Ordner wechseln</string>
+    <string name="outline_loading">Wird geladen …</string>
+    <string name="dual_pick_place">Ort für diesen Bereich wählen</string>
+    <string name="dual_open_here">Hier öffnen</string>
+    <string name="dual_parent_folder">Übergeordneter Ordner</string>
+    <string name="dual_copy">Kopieren</string>
+    <string name="dual_move">Verschieben</string>
+    <string name="dual_swap">Bereiche tauschen</string>
+    <string name="dual_new_folder">Neu</string>
+    <string name="dual_pack">Packen</string>
+    <string name="dual_pane_summary">%1$s · %2$s</string>
+    <string name="dual_marked_summary">%1$d von %2$d markiert · %3$s</string>
 </resources>

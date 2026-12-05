@@ -1,0 +1,1 @@
+• Tresore: Verlangt die Schlüsseldatei eines Tresors zum Entsperren übermäßig viel Speicher, lehnt needafile sie mit einem Hinweis ab, statt abzustürzen

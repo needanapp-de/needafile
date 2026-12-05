@@ -10,6 +10,7 @@
     <string name="vault_locked">Der Tresor ist gesperrt</string>
     <string name="vault_wrong_password">Falsches Passwort</string>
     <string name="vault_damaged">Die Dateien des Tresors sind beschädigt oder unvollständig</string>
+    <string name="vault_key_too_costly">Dieser Tresor verlangt zum Entsperren mehr Speicher, als needafile zulässt. Seine Schlüsseldatei wurde womöglich verändert</string>
     <string name="vault_hub_unsupported">Tresore von Cryptomator Hub werden nicht unterstützt</string>
     <string name="vault_unsupported_format">Tresorformat %d wird nicht unterstützt, nur 7 und 8 (Cryptomator 1.5 und neuer)</string>
     <string name="vault_unsupported_cipher">Die Verschlüsselung des Tresors (%s) wird nicht unterstützt</string>

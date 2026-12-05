@@ -1,5 +1,6 @@
 package de.needanapp.needafile.vault
 
+import de.needanapp.needafile.R
 import de.needanapp.needafile.remote.BrowserFile
 import org.cryptomator.cryptofs.CryptoFileSystemProperties
 import org.cryptomator.cryptofs.CryptoFileSystemProvider
@@ -50,6 +51,8 @@ class VaultCompatibilityTest {
         val small = File(local, "klein.txt").apply { writeText("Hallo Tresor") }
         val big = File(local, "groß.bin").apply { writeBytes(content(200_000)) }
         val empty = File(local, "leer.dat").apply { writeBytes(ByteArray(0)) }
+        // exactly two chunks: cryptolib from 2.2.1 on appends an empty chunk here, which Cryptomator reads as 0 bytes
+        val chunks = File(local, "block.bin").apply { writeBytes(content(2 * 32 * 1024)) }
         val long = File(local, longName).apply { writeBytes(content(40_000)) }
         val tree = File(local, "Baum").apply { mkdirs() }
         File(tree, "innen.txt").writeText("innen")
@@ -58,7 +61,9 @@ class VaultCompatibilityTest {
 
         vault.createFolder("/", "Ordner")
         vault.createFolder("/Ordner", longFolder)
-        vault.upload(listOf(small, big, empty, long, tree), "/", { false }, {})
+        vault.upload(listOf(small, big, empty, long, tree, chunks), "/", { false }, {})
+        assertEquals(0L, vault.listFiles("/").first { it.name == "leer.dat" }.size)
+        assertEquals(chunks.length(), vault.listFiles("/").first { it.name == "block.bin" }.size)
         vault.upload(listOf(small), "/Ordner/$longFolder", { false }, {})
         // renaming and moving, also between short and long names
         vault.move("/klein.txt", "/Ordner/umbenannt.txt")
@@ -70,8 +75,10 @@ class VaultCompatibilityTest {
         vault.delete(listOf("/weg"))
 
         withCryptofs(folder.toPath()) { root ->
-            assertEquals(setOf("groß.bin", "Ordner"), names(root))
+            assertEquals(setOf("groß.bin", "block.bin", "Ordner"), names(root))
             assertArrayEquals(big.readBytes(), Files.readAllBytes(root.resolve("groß.bin")))
+            assertEquals(chunks.length(), Files.size(root.resolve("block.bin")))
+            assertArrayEquals(chunks.readBytes(), Files.readAllBytes(root.resolve("block.bin")))
             val ordner = root.resolve("Ordner")
             assertEquals(setOf("umbenannt.txt", "kurz.txt", longName, longFolder), names(ordner))
             assertEquals("Hallo Tresor", Files.readString(ordner.resolve("umbenannt.txt")))
@@ -165,6 +172,31 @@ class VaultCompatibilityTest {
         }
         // cryptofs reads the key file written here
         withCryptofs(folder.toPath(), password = NEW_PASSWORD) { root -> assertTrue(names(root).isEmpty()) }
+    }
+
+    @Test
+    fun keyFileAskingForTooMuchMemoryIsRefused() {
+        val folder = temp.newFolder("gierig")
+        VaultAccess.create(LocalVaultStorage(folder), PASSWORD).first.cryptor.destroy()
+        // N = 2^20 at r = 8: scrypt would want 1 GiB, more than a phone gives an app
+        val keyFile = File(folder, VaultAccess.MASTERKEY_FILE)
+        val greedy = keyFile.readText().replace(Regex("\"scryptCostParam\"\\s*:\\s*\\d+"), "\"scryptCostParam\":${1 shl 20}")
+        assertTrue(greedy.contains("${1 shl 20}"))
+        keyFile.writeText(greedy)
+        val attempts = listOf<() -> Unit>(
+            { VaultAccess.open(LocalVaultStorage(folder), PASSWORD) },
+            { VaultAccess.recoveryKey(LocalVaultStorage(folder), PASSWORD) },
+            { VaultAccess.changePassword(LocalVaultStorage(folder), PASSWORD, NEW_PASSWORD) },
+        )
+        for (attempt in attempts) {
+            try {
+                attempt()
+                fail("greedy key file accepted")
+            } catch (e: VaultException) {
+                assertEquals(R.string.vault_key_too_costly, e.messageRes)
+            }
+        }
+        assertEquals(greedy, keyFile.readText())
     }
 
     @Test
