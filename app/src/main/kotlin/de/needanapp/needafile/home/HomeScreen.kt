@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -427,8 +428,15 @@ fun HomeScreen(activity: HomeActivity, model: FileBrowserModel, themeSettings: T
     // a swipe changes the page unless selecting, searching or picking for another app keeps the files in view
     val canSwipe = swipePages && pick == null && !model.isSelecting && !search.isActive
 
+    // two panes side by side on a low screen need its whole height: the header makes way, the panes show where they are
+    val configuration = LocalConfiguration.current
+    val dualWithoutHeader = isFiles && editor == null && pick == null && layout == BrowserLayout.DUAL && !model.showsPlaces &&
+        !search.isActive && model.searchResults == null &&
+        configuration.screenWidthDp > configuration.screenHeightDp && configuration.screenHeightDp < LOW_SCREEN_HEIGHT
+
     AppScaffold(
         title = title,
+        headerVisible = !dualWithoutHeader,
         // below the folder's name its place, e.g. the storage and its free space
         subtitle = when {
             editor != null || !isFiles || model.isSelecting -> null
@@ -679,6 +687,8 @@ fun HomeScreen(activity: HomeActivity, model: FileBrowserModel, themeSettings: T
                         operations = operations,
                         contentPadding = padding,
                         extraBottomSpace = if (showsClipboard) PASTE_BAR_SPACE.dp else 0.dp,
+                        headerHidden = dualWithoutHeader,
+                        onSearch = { search.isActive = true },
                         onOpenItem = ::onItemClick,
                         onOpenFile = ::openPaneFile,
                         onShowInfo = { dialog = FileDialog.Info(it) },
@@ -787,6 +797,9 @@ fun HomeScreen(activity: HomeActivity, model: FileBrowserModel, themeSettings: T
 private fun rememberSearchStateFor(enabled: Boolean, search: de.needanapp.design.components.SearchState) = if (enabled || search.isActive) search else null
 
 private const val SEARCH_DELAY_MS = 250L
+
+/** Below this height in dp a screen lying sideways is a phone's, too low for the header above two panes. */
+private const val LOW_SCREEN_HEIGHT = 600
 private const val PASTE_BAR_SPACE = 80
 
 /** The height of the pill the selection card takes the place of, which the files leave room for already. */

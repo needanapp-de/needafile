@@ -2,6 +2,7 @@ package de.needanapp.needafile.files
 
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -18,7 +19,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -42,6 +48,7 @@ import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.SwapVert
@@ -86,6 +93,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import de.needanapp.design.components.FastScrollbar
 import de.needanapp.design.components.SignalCircularProgressIndicator
 import de.needanapp.needafile.R
@@ -107,6 +115,9 @@ import de.needanapp.needafile.vault.isVaultPath
  * Two folders above each other, side by side when the screen is wider than high (on trial, see [BrowserLayout.DUAL]):
  * the upper one is the open tab, the lower one a folder of its own. The pane touched last is the active one; what is
  * marked in it is copied or moved into the other one, renamed, packed or deleted with the bars between and below.
+ * Side by side the screen is low, so the panes take its whole height: copying, moving and swapping stand in a narrow
+ * column between them, the other functions to the left and right of the pill, the counts in the panes' heads. With
+ * [headerHidden] the screen's header has made way too and the search moves into the left pane's head ([onSearch]).
  */
 @Composable
 fun DualPanePage(
@@ -114,6 +125,8 @@ fun DualPanePage(
     operations: FileOperations,
     contentPadding: PaddingValues,
     extraBottomSpace: Dp,
+    headerHidden: Boolean,
+    onSearch: () -> Unit,
     onOpenItem: (FileEntry) -> Unit,
     onOpenFile: (FileEntry, List<FileEntry>) -> Unit,
     onShowInfo: (List<FileEntry>) -> Unit,
@@ -163,10 +176,17 @@ fun DualPanePage(
         lower.open(upper)
     }
 
-    val top = contentPadding.calculateTopPadding()
-    val bottom = contentPadding.calculateBottomPadding() + PillSpace + extraBottomSpace
-    BoxWithConstraints(Modifier.fillMaxSize().padding(top = top + 4.dp, bottom = bottom)) {
+    // without the header only the status bar stays above the panes
+    val top = if (headerHidden) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() else contentPadding.calculateTopPadding()
+    // the pill floats this far above the bottom
+    val pillBottom = contentPadding.calculateBottomPadding() + PILL_GAP
+    BoxWithConstraints(Modifier.fillMaxSize()) {
         val sideBySide = maxWidth > maxHeight
+        // beside the pill, if there is room: with labels, as symbols only, or else below the panes as when above each other
+        val besidePill = (maxWidth - PILL_WIDTH) / 2 - SIDE_MARGIN
+        val sideButton = ((besidePill - SIDE_GAP * (SIDE_LEFT - 1)) / SIDE_LEFT).coerceAtMost(SIDE_BUTTON_MAX)
+        val sideButtons = sideButton.takeIf { sideBySide && it >= SIDE_ICON_BUTTON }
+        val bottom = if (sideButtons != null) pillBottom + PILL_HEIGHT + 8.dp + extraBottomSpace else contentPadding.calculateBottomPadding() + PillSpace + extraBottomSpace
         val upperWeight by animateFloatAsState(if (active == 0) ACTIVE_WEIGHT else 1f, label = "upper")
         val lowerWeight by animateFloatAsState(if (active == 1) ACTIVE_WEIGHT else 1f, label = "lower")
 
@@ -185,6 +205,8 @@ fun DualPanePage(
             onSort = model::sortBy,
             onPickPlace = { pickPlace(0) },
             empty = { UpperStatus(model) },
+            compact = sideBySide,
+            onSearch = onSearch.takeIf { headerHidden },
             modifier = modifier,
         )
 
@@ -209,40 +231,57 @@ fun DualPanePage(
             onSort = lower::sortBy,
             onPickPlace = { pickPlace(1) },
             empty = { LowerStatus(lower) },
+            compact = sideBySide,
+            onSearch = null,
             modifier = modifier,
         )
 
         val canMove = marked.isNotEmpty() && FileAction.CUT in available
-        Column(Modifier.fillMaxSize()) {
+        val functions = listOf(
+            PaneFunction(Icons.Outlined.CreateNewFolder, R.string.dual_new_folder, enabled = !activePath.isArchivePath()) {
+                show(FileDialog.NewItem(isFolder = true, parentPath = activePath))
+            },
+            PaneFunction(Icons.Outlined.DriveFileRenameOutline, R.string.rename, enabled = FileAction.RENAME in available) {
+                operations.perform(FileAction.RENAME, marked)
+            },
+            PaneFunction(Icons.Outlined.Inventory2, R.string.dual_pack, enabled = FileAction.COMPRESS in available) {
+                operations.perform(FileAction.COMPRESS, marked)
+            },
+            PaneFunction(Icons.Outlined.Delete, R.string.delete, enabled = FileAction.DELETE in available, isDestructive = true) {
+                operations.perform(FileAction.DELETE, marked)
+            },
+            PaneFunction(Icons.Outlined.MoreHoriz, R.string.more_actions, enabled = marked.isNotEmpty()) { onShowInfo(marked) },
+        )
+        Column(Modifier.fillMaxSize().padding(top = top + 4.dp, bottom = bottom)) {
             if (sideBySide) {
-                Row(Modifier.weight(1f).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.weight(1f).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     UpperPane(Modifier.weight(upperWeight))
+                    TransferColumn(marked.isNotEmpty(), canMove, towards = if (active == 0) Icons.AutoMirrored.Filled.ArrowForward else Icons.AutoMirrored.Filled.ArrowBack, onCopy = { transfer(isCopy = true) }, onMove = { transfer(isCopy = false) }, onSwap = ::swap)
                     LowerPane(Modifier.weight(lowerWeight))
                 }
-                TransferBar(marked.isNotEmpty(), canMove, towards = if (active == 0) Icons.AutoMirrored.Filled.ArrowForward else Icons.AutoMirrored.Filled.ArrowBack, sideBySide = true, onCopy = { transfer(isCopy = true) }, onMove = { transfer(isCopy = false) }, onSwap = ::swap)
             } else {
                 UpperPane(Modifier.weight(upperWeight).padding(horizontal = 8.dp))
-                TransferBar(marked.isNotEmpty(), canMove, towards = if (active == 0) Icons.Filled.ArrowDownward else Icons.Filled.ArrowUpward, sideBySide = false, onCopy = { transfer(isCopy = true) }, onMove = { transfer(isCopy = false) }, onSwap = ::swap)
+                TransferBar(marked.isNotEmpty(), canMove, towards = if (active == 0) Icons.Filled.ArrowDownward else Icons.Filled.ArrowUpward, onCopy = { transfer(isCopy = true) }, onMove = { transfer(isCopy = false) }, onSwap = ::swap)
                 LowerPane(Modifier.weight(lowerWeight).padding(horizontal = 8.dp))
             }
-            FunctionBar {
-                FunctionButton(Icons.Outlined.CreateNewFolder, R.string.dual_new_folder, enabled = !activePath.isArchivePath()) {
-                    show(FileDialog.NewItem(isFolder = true, parentPath = activePath))
-                }
-                FunctionButton(Icons.Outlined.DriveFileRenameOutline, R.string.rename, enabled = FileAction.RENAME in available) {
-                    operations.perform(FileAction.RENAME, marked)
-                }
-                FunctionButton(Icons.Outlined.Inventory2, R.string.dual_pack, enabled = FileAction.COMPRESS in available) {
-                    operations.perform(FileAction.COMPRESS, marked)
-                }
-                FunctionButton(Icons.Outlined.Delete, R.string.delete, enabled = FileAction.DELETE in available, isDestructive = true) {
-                    operations.perform(FileAction.DELETE, marked)
-                }
-                FunctionButton(Icons.Outlined.MoreHoriz, R.string.more_actions, enabled = marked.isNotEmpty()) { onShowInfo(marked) }
+            if (sideButtons == null) {
+                FunctionBar { functions.forEach { FunctionButton(it) } }
+            }
+        }
+        if (sideButtons != null) {
+            // new, rename and pack to the left of the pill, delete and more to its right, on its height
+            Row(Modifier.align(Alignment.BottomStart).padding(start = SIDE_MARGIN, bottom = pillBottom), horizontalArrangement = Arrangement.spacedBy(SIDE_GAP)) {
+                functions.take(SIDE_LEFT).forEach { SideFunctionButton(it, sideButtons) }
+            }
+            Row(Modifier.align(Alignment.BottomEnd).padding(end = SIDE_MARGIN, bottom = pillBottom), horizontalArrangement = Arrangement.spacedBy(SIDE_GAP)) {
+                functions.drop(SIDE_LEFT).forEach { SideFunctionButton(it, sideButtons) }
             }
         }
     }
 }
+
+/** One of the functions for what is marked in the active pane. */
+private class PaneFunction(val icon: ImageVector, @StringRes val label: Int, val enabled: Boolean, val isDestructive: Boolean = false, val onClick: () -> Unit)
 
 /**
  * The lower pane's folder: read the way the browser reads its own, sorted by the folder's sorting, with its marked
@@ -334,6 +373,8 @@ private fun Pane(
     onSort: (Int) -> Unit,
     onPickPlace: () -> Unit,
     empty: @Composable () -> Unit,
+    compact: Boolean,
+    onSearch: (() -> Unit)?,
     modifier: Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -355,7 +396,9 @@ private fun Pane(
             .clip(shape)
             .background(colors.surfaceContainerLow),
     ) {
-        PaneHeader(model, path, onPickPlace)
+        // when the screen is low, the head says how many entries there are or are marked, in place of the line below
+        val summary = if (compact) paneSummary(model, path, shown, marks) else placeSubtitle(model, path)
+        PaneHeader(model, path, summary, onSearch, onPickPlace)
         BoxWithConstraints(Modifier.weight(1f)) {
             val isNarrow = maxWidth < NARROW_PANE
             Column(Modifier.fillMaxSize()) {
@@ -393,7 +436,7 @@ private fun Pane(
                 }
             }
         }
-        PaneFooter(shown, marks)
+        if (!compact) PaneFooter(shown, marks)
     }
 }
 
@@ -401,9 +444,21 @@ private fun SnapshotStateMap<String, FileEntry>.toggle(item: FileEntry) {
     if (remove(item.path) == null) put(item.path, item)
 }
 
-/** The place's symbol, the last folders of the path and the free space, then the button to pick another place. */
+/** For the head of a pane on a low screen: how many entries are marked and their size, else the place and how many entries. */
 @Composable
-private fun PaneHeader(model: FileBrowserModel, path: String, onPickPlace: () -> Unit) {
+private fun paneSummary(model: FileBrowserModel, path: String, entries: List<FileEntry>, marks: SnapshotStateMap<String, FileEntry>): String? {
+    val marked = entries.filter { it.path in marks }
+    if (marked.isNotEmpty()) {
+        return stringResource(R.string.dual_marked_summary, marked.size, entries.size, marked.sumOf { it.size.coerceAtLeast(0L) }.formatSize())
+    }
+    val place = placeSubtitle(model, path)
+    val count = pluralStringResource(R.plurals.items, entries.size, entries.size)
+    return if (place != null) stringResource(R.string.dual_pane_summary, place, count) else count
+}
+
+/** The place's symbol, the last folders of the path and below them [subtitle]; then the search if asked for, and the button to pick another place. */
+@Composable
+private fun PaneHeader(model: FileBrowserModel, path: String, subtitle: String?, onSearch: (() -> Unit)?, onPickPlace: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val crumbs = model.breadcrumbs(path).map { it.first }
     val shownCrumbs = if (crumbs.size > MAX_CRUMBS) listOf(ELLIPSIS) + crumbs.takeLast(MAX_CRUMBS - 1) else crumbs
@@ -421,7 +476,12 @@ private fun PaneHeader(model: FileBrowserModel, path: String, onPickPlace: () ->
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            placeSubtitle(model, path)?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant, maxLines = 1) }
+            subtitle?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }
+        if (onSearch != null) {
+            IconButton(onClick = onSearch) {
+                Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.dual_search))
+            }
         }
         IconButton(onClick = onPickPlace) {
             Icon(Icons.Outlined.FolderOpen, contentDescription = stringResource(R.string.dual_pick_place))
@@ -572,7 +632,7 @@ private fun PaneNote(text: String, icon: ImageVector?, isError: Boolean = false,
 
 /** Between the panes: copying and moving the marked entries towards the other pane, and swapping the two. */
 @Composable
-private fun TransferBar(hasMarks: Boolean, canMove: Boolean, towards: ImageVector, sideBySide: Boolean, onCopy: () -> Unit, onMove: () -> Unit, onSwap: () -> Unit) {
+private fun TransferBar(hasMarks: Boolean, canMove: Boolean, towards: ImageVector, onCopy: () -> Unit, onMove: () -> Unit, onSwap: () -> Unit) {
     val padding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
@@ -594,7 +654,7 @@ private fun TransferBar(hasMarks: Boolean, canMove: Boolean, towards: ImageVecto
             Icon(towards, contentDescription = null, modifier = Modifier.size(16.dp))
         }
         FilledTonalIconButton(onClick = onSwap) {
-            Icon(if (sideBySide) Icons.Outlined.SwapHoriz else Icons.Outlined.SwapVert, contentDescription = stringResource(R.string.dual_swap))
+            Icon(Icons.Outlined.SwapVert, contentDescription = stringResource(R.string.dual_swap))
         }
     }
 }
@@ -613,24 +673,100 @@ private fun FunctionBar(content: @Composable RowScope.() -> Unit) {
 }
 
 @Composable
-private fun RowScope.FunctionButton(icon: ImageVector, label: Int, enabled: Boolean, isDestructive: Boolean = false, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val color = when {
-        !enabled -> colors.onSurface.copy(alpha = DISABLED_ALPHA)
-        isDestructive -> colors.error
-        else -> colors.onSurface
-    }
+private fun RowScope.FunctionButton(function: PaneFunction) {
+    val color = functionColor(function)
     Column(
         Modifier
             .weight(1f)
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(enabled = function.enabled, onClick = function.onClick)
             .heightIn(min = 52.dp)
             .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
-        Text(stringResource(label), style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Icon(function.icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
+        Text(stringResource(function.label), style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** A function beside the pill, as high as the pill: with its name when [width] allows, else its symbol alone. */
+@Composable
+private fun SideFunctionButton(function: PaneFunction, width: Dp) {
+    val color = functionColor(function)
+    val label = stringResource(function.label)
+    val withLabel = width >= SIDE_BUTTON
+    Column(
+        Modifier
+            .size(width, PILL_HEIGHT)
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .clickable(enabled = function.enabled, onClickLabel = label, onClick = function.onClick)
+            .semantics { if (!withLabel) contentDescription = label },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(function.icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
+        if (withLabel) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 0.sp),
+                color = color,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 2.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun functionColor(function: PaneFunction): Color {
+    val colors = MaterialTheme.colorScheme
+    return when {
+        !function.enabled -> colors.onSurface.copy(alpha = DISABLED_ALPHA)
+        function.isDestructive -> colors.error
+        else -> colors.onSurface
+    }
+}
+
+/**
+ * Between panes side by side: copying and moving the marked entries towards the other pane, the arrow pointing there,
+ * and swapping the two.
+ */
+@Composable
+private fun TransferColumn(hasMarks: Boolean, canMove: Boolean, towards: ImageVector, onCopy: () -> Unit, onMove: () -> Unit, onSwap: () -> Unit) {
+    val copy = stringResource(R.string.dual_copy)
+    val move = stringResource(R.string.dual_move)
+    Column(
+        Modifier.fillMaxHeight().width(TRANSFER_COLUMN),
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        FilledTonalButton(
+            onClick = onCopy,
+            enabled = hasMarks,
+            contentPadding = PaddingValues(0.dp),
+            modifier = Modifier.size(TRANSFER_COLUMN, 56.dp).semantics { contentDescription = copy },
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(20.dp))
+                Icon(towards, contentDescription = null, modifier = Modifier.size(16.dp))
+            }
+        }
+        OutlinedButton(
+            onClick = onMove,
+            enabled = canMove,
+            contentPadding = PaddingValues(0.dp),
+            modifier = Modifier.size(TRANSFER_COLUMN, 56.dp).semantics { contentDescription = move },
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.AutoMirrored.Outlined.DriveFileMove, contentDescription = null, modifier = Modifier.size(20.dp))
+                Icon(towards, contentDescription = null, modifier = Modifier.size(16.dp))
+            }
+        }
+        FilledTonalIconButton(onClick = onSwap) {
+            Icon(Icons.Outlined.SwapHoriz, contentDescription = stringResource(R.string.dual_swap))
+        }
     }
 }
 
@@ -646,3 +782,18 @@ private val DATE_COLUMN = 80.dp
 
 /** Where the names start: the badge and the gap after it. */
 private val BADGE_SPACE = 46.dp
+
+/** The pill as the design package draws it: this high, this far above the navigation bar, about this wide. */
+private val PILL_HEIGHT = 52.dp
+private val PILL_GAP = 16.dp
+private val PILL_WIDTH = 330.dp
+private val SIDE_MARGIN = 12.dp
+private val SIDE_GAP = 4.dp
+/** From this width a button beside the pill shows its name too; it grows up to the maximum, as there is room. */
+private val SIDE_BUTTON = 64.dp
+private val SIDE_BUTTON_MAX = 80.dp
+private val SIDE_ICON_BUTTON = 48.dp
+
+/** New, rename and pack go to the left of the pill, the rest to its right. */
+private const val SIDE_LEFT = 3
+private val TRANSFER_COLUMN = 48.dp

@@ -764,6 +764,7 @@
     <string name="dual_copy">Copy</string>
     <string name="dual_move">Move</string>
     <string name="dual_swap">Swap panes</string>
+    <string name="dual_search">Search</string>
     <string name="dual_new_folder">New</string>
     <string name="dual_pack">Pack</string>
     <string name="dual_pane_summary">%1$s · %2$s</string>

@@ -1,0 +1,1 @@
+• "Two panes" in landscape: the file lists have room again. The large header makes way, search sits in the left pane. Copy, move and swap stand between the panes, new, rename, pack, delete and more beside the pill
