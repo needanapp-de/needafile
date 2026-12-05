@@ -1,0 +1,2 @@
+• Neue Dateiansicht „Detailtabelle“, jetzt der Standard: feste Spalten für Name, Größe und Änderungsdatum mit Uhrzeit, ein Tipp auf den Spaltenkopf sortiert. Jede Datei zeigt ein farbiges Blatt mit ihrer Endung, jede zweite Zeile ist hinterlegt, darunter stehen Anzahl, Größe und freier Speicher
+• Die bisherige Ansicht heißt jetzt „Klassisch“ und ist unter Einstellungen › „Dateiansicht (Test)“ weiter wählbar

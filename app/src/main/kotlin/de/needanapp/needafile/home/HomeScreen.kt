@@ -84,6 +84,7 @@ import de.needanapp.needafile.files.PlacesPage
 import de.needanapp.needafile.files.SearchFilterRows
 import de.needanapp.needafile.files.TabPathOverlay
 import de.needanapp.needafile.files.TabPathRequest
+import de.needanapp.needafile.files.TablePage
 import de.needanapp.needafile.files.createBar
 import de.needanapp.needafile.files.isVirtualPath
 import de.needanapp.needafile.files.placeSubtitle
@@ -682,6 +683,16 @@ fun HomeScreen(activity: HomeActivity, model: FileBrowserModel, themeSettings: T
                         onOpenFile = ::openPaneFile,
                         onShowInfo = { dialog = FileDialog.Info(it) },
                         show = { dialog = it },
+                    )
+                } else if (pick == null && model.searchResults == null && layout == BrowserLayout.TABLE) {
+                    TablePage(
+                        model = model,
+                        contentPadding = padding,
+                        nestedScrollConnection = pillScroll.nestedScrollConnection,
+                        extraBottomSpace = (if (showsClipboard) PASTE_BAR_SPACE.dp else 0.dp) + selectionCardSpace,
+                        onItemClick = ::onItemClick,
+                        onItemLongClick = ::onItemLongClick,
+                        onShowTabPath = { index, chip -> tabPath = TabPathRequest(index, chip) },
                     )
                 } else FileBrowserPage(
                     model = model,

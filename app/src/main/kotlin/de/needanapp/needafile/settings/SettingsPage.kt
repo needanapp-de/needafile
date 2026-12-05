@@ -195,18 +195,20 @@ private fun SettingsList(
                         }, shape, m, Icons.Outlined.DeleteForever, iconInCircle = true)
                     },
                 )
-                // on trial: the files page as a tree or as two panes
+                // the files page as a table (the default), the classic list, a tree or two panes; two choices per line, so the names fit
                 label(stringResource(R.string.layout_title))
-                line(
-                    BrowserLayout.entries.map<BrowserLayout, @Composable (Modifier, Shape) -> Unit> { option ->
-                        { m, shape ->
-                            ChoiceTile(stringResource(option.label), browserLayout == option, {
-                                browserLayout = option
-                                config.browserLayout = option.id
-                            }, shape, m, option.icon, stacked = true, iconInCircle = true)
-                        }
-                    },
-                )
+                BrowserLayout.entries.chunked(2).forEach { pair ->
+                    line(
+                        pair.map<BrowserLayout, @Composable (Modifier, Shape) -> Unit> { option ->
+                            { m, shape ->
+                                ChoiceTile(stringResource(option.label), browserLayout == option, {
+                                    browserLayout = option
+                                    config.browserLayout = option.id
+                                }, shape, m, option.icon, stacked = true, iconInCircle = true)
+                            }
+                        },
+                    )
+                }
                 label(stringResource(R.string.security))
                 line(
                     listOfNotNull(

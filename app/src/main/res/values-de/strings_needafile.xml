@@ -745,9 +745,14 @@
     <string name="onboarding_show_summary">Zugriff, Benachrichtigungen und Aussehen Schritt für Schritt</string>
     <!-- Dateiansichten zum Ausprobieren -->
     <string name="layout_title">Dateiansicht (Test)</string>
-    <string name="layout_standard">Standard</string>
+    <string name="layout_standard">Klassisch</string>
     <string name="layout_outline">Gliederung</string>
     <string name="layout_dual">Zwei Bereiche</string>
+    <string name="layout_table">Detailtabelle</string>
+    <plurals name="table_items">
+        <item quantity="one">%d Elem.</item>
+        <item quantity="other">%d Elem.</item>
+    </plurals>
     <string name="outline_collapse_all">Alle Ordner einklappen</string>
     <string name="outline_enter_folder">In diesen Ordner wechseln</string>
     <string name="outline_loading">Wird geladen …</string>

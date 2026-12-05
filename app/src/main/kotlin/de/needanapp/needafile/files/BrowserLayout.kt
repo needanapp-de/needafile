@@ -18,6 +18,7 @@ import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.HorizontalSplit
+import androidx.compose.material.icons.outlined.TableRows
 import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -41,9 +42,9 @@ import de.needanapp.needafile.core.Sorting
 import de.needanapp.needafile.core.getMimeType
 import java.util.Locale
 
-/** The ways the files page can be laid out; the settings switch between them while the new ones are on trial. */
+/** The ways the files page can be laid out, chosen in the settings; the table unless chosen otherwise. */
 enum class BrowserLayout(val id: Int, @StringRes val label: Int, val icon: ImageVector) {
-    /** The list, details, grid or gallery of the folder options. */
+    /** The classic list, details, grid or gallery of the folder options. */
     STANDARD(0, R.string.layout_standard, Icons.Outlined.ViewAgenda),
 
     /** The folder as a tree: folders open in place, a tapped file shows its info card. */
@@ -51,9 +52,15 @@ enum class BrowserLayout(val id: Int, @StringRes val label: Int, val icon: Image
 
     /** Two folders above each other, copied and moved between. */
     DUAL(2, R.string.layout_dual, Icons.Outlined.HorizontalSplit),
+
+    /** Fixed columns for name, size and date, each file a sheet in the color of its kind. */
+    TABLE(3, R.string.layout_table, Icons.Outlined.TableRows),
     ;
 
     companion object {
+        /** [TABLE]'s id, the layout of a new installation and of everyone who never chose one. */
+        const val DEFAULT_ID = 3
+
         fun of(id: Int) = entries.firstOrNull { it.id == id } ?: STANDARD
     }
 }

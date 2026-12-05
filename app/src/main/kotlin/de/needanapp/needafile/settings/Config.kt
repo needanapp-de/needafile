@@ -11,6 +11,7 @@ import de.needanapp.needafile.core.Sorting
 import de.needanapp.needafile.core.ViewType
 import de.needanapp.needafile.core.defaultDatePattern
 import de.needanapp.needafile.core.internalStorage
+import de.needanapp.needafile.files.BrowserLayout
 import de.needanapp.needafile.files.RecentFolder
 import de.needanapp.needafile.remote.migrateLegacyRemotePath
 import de.needanapp.needafile.system.AppIconMotif
@@ -101,8 +102,8 @@ class Config(private val context: Context) {
     /** Every view shows each entry as a card of its own. */
     var listAsCards by flag(SettingKeys.CARDS, true)
 
-    /** How the files page is laid out, one of [de.needanapp.needafile.files.BrowserLayout]'s ids (on trial). */
-    var browserLayout by number(SettingKeys.BROWSER_LAYOUT, 0)
+    /** How the files page is laid out, one of [BrowserLayout]'s ids; the table unless chosen otherwise. */
+    var browserLayout by number(SettingKeys.BROWSER_LAYOUT, BrowserLayout.DEFAULT_ID)
 
     /** A date pattern, one of DATE_PATTERNS; by default the one closest to the phone's. */
     var dateFormat: String

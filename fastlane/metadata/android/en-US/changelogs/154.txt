@@ -1,0 +1,2 @@
+• New file layout "Detail table", now the default: fixed columns for name, size and date changed with time, tapping a column title sorts. Every file shows a colored sheet with its extension, every other row is shaded, below them the number of entries, their size and the free space
+• The previous layout is now called "Classic" and can still be chosen in Settings › "File layout (trial)"

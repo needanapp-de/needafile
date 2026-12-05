@@ -205,7 +205,7 @@ fun detailColumns(context: Context, item: FileEntry, isWide: Boolean): DetailCol
 }
 
 /** The date format of the settings, or the phone's short numeric date when that format spells out the month (too wide for a column). */
-private fun columnDate(context: Context, calendar: Calendar): String {
+internal fun columnDate(context: Context, calendar: Calendar): String {
     val format = context.config.dateFormat
     return if (format.contains("MMM")) DateFormat.getDateFormat(context).format(calendar.time) else DateFormat.format(format, calendar).toString()
 }

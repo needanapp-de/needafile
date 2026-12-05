@@ -747,9 +747,14 @@
     <string name="onboarding_show_summary">Access, notifications and appearance step by step</string>
     <!-- file layouts on trial -->
     <string name="layout_title">File layout (trial)</string>
-    <string name="layout_standard">Standard</string>
+    <string name="layout_standard">Classic</string>
     <string name="layout_outline">Outline</string>
     <string name="layout_dual">Two panes</string>
+    <string name="layout_table">Detail table</string>
+    <plurals name="table_items">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
     <string name="outline_collapse_all">Collapse all folders</string>
     <string name="outline_enter_folder">Go into this folder</string>
     <string name="outline_loading">Loading…</string>
