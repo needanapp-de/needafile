@@ -42,7 +42,6 @@ import de.needanapp.design.components.TileGrid
 import de.needanapp.design.components.ToggleTile
 import de.needanapp.design.components.scrollbar
 import de.needanapp.design.settings.AppearanceSettings
-import de.needanapp.design.theme.DesignStyle
 import de.needanapp.design.theme.ThemeSettings
 import de.needanapp.needafile.R
 import de.needanapp.needafile.files.BrowserLayout
@@ -68,9 +67,6 @@ enum class SettingsSubPage(@StringRes val title: Int) {
     APP_ICON(R.string.app_icon),
 }
 
-/** The styles needafile lets choose from: NeedAnApp stays the default, Myzel can be chosen. */
-internal val APP_STYLES = listOf(DesignStyle.NEEDANAPP, DesignStyle.MYZEL)
-
 /** needafile's settings: the switches as compact tiles, the rest as grouped lists; the appearance comes from the design package. */
 @Composable
 fun SettingsPage(
@@ -88,7 +84,6 @@ fun SettingsPage(
             themeSettings,
             contentPadding = contentPadding,
             nestedScrollConnection = nestedScrollConnection,
-            styles = APP_STYLES,
         )
 
         SettingsSubPage.APP_ICON -> AppIconSettings(themeSettings, contentPadding, nestedScrollConnection)

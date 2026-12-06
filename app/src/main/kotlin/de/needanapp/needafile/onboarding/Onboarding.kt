@@ -44,7 +44,6 @@ import de.needanapp.design.theme.activeLightWorld
 import de.needanapp.needafile.R
 import de.needanapp.needafile.base.BaseActivity
 import de.needanapp.needafile.permissions.StorageAccess
-import de.needanapp.needafile.settings.APP_STYLES
 import de.needanapp.needafile.settings.config
 
 /** When the introduction shows: once after installing, never after an update of an app already in use. */
@@ -176,7 +175,7 @@ fun OnboardingFlow(activity: BaseActivity, settings: ThemeSettings, onDone: () -
 
             Step.APPEARANCE -> {
                 Description(stringResource(R.string.onboarding_appearance_text))
-                OnboardingAppearance(settings, styles = APP_STYLES)
+                OnboardingAppearance(settings)
             }
 
             Step.DONE -> {
