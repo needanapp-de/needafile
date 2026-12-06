@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.needanapp.design.theme.LocalDesignColors
 import de.needanapp.needafile.R
 import de.needanapp.needafile.core.FileEntry
 import de.needanapp.needafile.core.Sorting
@@ -106,12 +107,28 @@ fun typeColor(name: String): Color {
     }
 }
 
-/** [typeColor] as a symbol color: lighter on dark backgrounds, so it stays readable there. */
+/**
+ * [typeColor] as the color world shows it on badges and bands: as it is, or muted in a calm world, so only the accent
+ * stands out there.
+ */
+@Composable
+fun shownTypeColor(name: String): Color = LocalDesignColors.current.symbolColor(typeColor(name))
+
+/**
+ * [typeColor] as a symbol color: lighter on dark backgrounds, so it stays readable there; a calm color world mutes it
+ * to a tone that reads in its theme.
+ */
 @Composable
 fun typeTint(name: String): Color {
+    val design = LocalDesignColors.current
+    if (design.quietSymbols) return design.symbolColor(typeColor(name))
     val color = typeColor(name)
     return if (MaterialTheme.colorScheme.surface.luminance() < DARK_SURFACE) lerp(color, Color.White, DARK_LIGHTENING) else color
 }
+
+/** The color of folder symbols: the accent, muted like the file types in a calm color world. */
+@Composable
+fun folderColor(): Color = LocalDesignColors.current.symbolColor(MaterialTheme.colorScheme.primary)
 
 /** The extension as the badge shows it, at most four letters; empty for a file without one. */
 fun typeTag(name: String): String {
@@ -137,7 +154,7 @@ fun TypeBadge(item: FileEntry, marked: Boolean, modifier: Modifier = Modifier, i
             item.isDirectory -> Icon(
                 if (isOpenFolder) Icons.Outlined.FolderOpen else Icons.Outlined.Folder,
                 contentDescription = null,
-                tint = colors.primary,
+                tint = folderColor(),
                 modifier = Modifier.size(26.dp),
             )
 
@@ -146,7 +163,7 @@ fun TypeBadge(item: FileEntry, marked: Boolean, modifier: Modifier = Modifier, i
                 if (appIcon != null) {
                     AppIconWithTag(appIcon, item.name, BADGE_APP_ICON, Modifier.size(BADGE_WIDTH, BADGE_HEIGHT).padding(start = 3.dp, top = 1.dp))
                 } else {
-                    val color = typeColor(item.name)
+                    val color = shownTypeColor(item.name)
                     val tag = typeTag(item.name)
                     // dark letters on the light colors, white ones on the dark: whichever stands out more
                     val text = if (color.luminance() > BADGE_TEXT_SWITCH) Color.Black else Color.White
@@ -170,7 +187,7 @@ fun TypeBadge(item: FileEntry, marked: Boolean, modifier: Modifier = Modifier, i
 @Composable
 internal fun AppIconWithTag(icon: ImageBitmap, name: String, iconSize: Dp, modifier: Modifier = Modifier) {
     val tag = typeTag(name)
-    val color = typeColor(name)
+    val color = shownTypeColor(name)
     val text = if (color.luminance() > BADGE_TEXT_SWITCH) Color.Black else Color.White
     // part of the symbol, so it keeps its size at any font size
     val letters = with(LocalDensity.current) { APP_TAG_LETTERS.toSp() }

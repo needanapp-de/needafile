@@ -378,7 +378,7 @@ private fun OutlineEntryRow(
         when {
             selected || !item.isDirectory -> FileIcon(item, selected, ICON, iconShape, iconModifier, tint = typeTint(item.name))
             else -> Box(iconModifier.size(ICON), contentAlignment = Alignment.Center) {
-                Icon(if (row.isOpen) Icons.Outlined.FolderOpen else Icons.Outlined.Folder, contentDescription = null, tint = colors.primary)
+                Icon(if (row.isOpen) Icons.Outlined.FolderOpen else Icons.Outlined.Folder, contentDescription = null, tint = folderColor())
             }
         }
         Spacer(Modifier.width(10.dp))

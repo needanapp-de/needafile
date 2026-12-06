@@ -69,6 +69,7 @@ import de.needanapp.design.components.FastScrollbar
 import de.needanapp.design.components.RefreshBox
 import de.needanapp.design.components.SelectionMark
 import de.needanapp.design.components.SignalLinearProgressIndicator
+import de.needanapp.design.theme.LocalDesignColors
 import de.needanapp.needafile.R
 import de.needanapp.needafile.core.FileEntry
 import de.needanapp.needafile.core.Sorting
@@ -239,7 +240,7 @@ private fun TableRow(
         ) {
             when {
                 selected -> SelectionMark(Modifier.size(30.dp))
-                item.isDirectory -> Icon(Icons.Filled.Folder, contentDescription = null, tint = colors.primary, modifier = Modifier.size(32.dp))
+                item.isDirectory -> Icon(Icons.Filled.Folder, contentDescription = null, tint = folderColor(), modifier = Modifier.size(32.dp))
                 else -> TableFileSymbol(item)
             }
         }
@@ -288,8 +289,10 @@ private fun TableFileSymbol(item: FileEntry) {
  */
 @Composable
 private fun FileSheet(name: String) {
-    val tint = typeTint(name)
-    val band = typeColor(name)
+    // a calm color world draws the sheet in quiet grey and leaves the color to the band
+    val quiet = LocalDesignColors.current.quietSymbols
+    val tint = if (quiet) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = QUIET_SHEET_ALPHA) else typeTint(name)
+    val band = shownTypeColor(name)
     val tag = remember(name) { typeTag(name) }
     val glyph = rememberVectorPainter(remember(name) { typeIcon(name) })
     val bandText = if (band.luminance() > BAND_TEXT_SWITCH) Color.Black else Color.White
@@ -429,4 +432,5 @@ private const val FLAP_ALPHA = 0.30f
 
 /** Above this luminance black letters contrast more with a band than white ones. */
 private const val BAND_TEXT_SWITCH = 0.179f
+private const val QUIET_SHEET_ALPHA = 0.6f
 private const val SUMMARY_SEPARATOR = " · "

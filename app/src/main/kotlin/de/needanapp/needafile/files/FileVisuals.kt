@@ -113,12 +113,11 @@ internal fun FileEntry.hasThumbnail() = when {
  */
 @Composable
 fun FileIcon(item: FileEntry, selected: Boolean, size: Dp, shape: Shape, modifier: Modifier = Modifier, tint: Color? = null) {
-    val colors = MaterialTheme.colorScheme
     Box(modifier.size(size).clip(shape), contentAlignment = Alignment.Center) {
         when {
             selected -> SelectionMark(Modifier.fillMaxSize())
 
-            item.isDirectory -> Icon(Icons.Outlined.Folder, contentDescription = null, tint = colors.primary, modifier = Modifier.fillMaxSize().padding(symbolInset(size)))
+            item.isDirectory -> Icon(Icons.Outlined.Folder, contentDescription = null, tint = folderColor(), modifier = Modifier.fillMaxSize().padding(symbolInset(size)))
 
             else -> FileTypeImage(item, size, tint)
         }
