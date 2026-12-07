@@ -694,7 +694,7 @@ fun HomeScreen(activity: HomeActivity, model: FileBrowserModel, themeSettings: T
                         onShowInfo = { dialog = FileDialog.Info(it) },
                         show = { dialog = it },
                     )
-                } else if (pick == null && model.searchResults == null && layout == BrowserLayout.TABLE) {
+                } else if (pick == null && model.searchResults == null && layout == BrowserLayout.TABLE && !model.showsTiles) {
                     TablePage(
                         model = model,
                         contentPadding = padding,

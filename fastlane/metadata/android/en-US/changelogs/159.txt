@@ -1,0 +1,1 @@
+• Fix: folders full of pictures and videos open as a gallery automatically again, now also in the detail table. The same goes for a gallery or grid you chose for a single folder

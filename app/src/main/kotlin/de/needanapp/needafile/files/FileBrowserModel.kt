@@ -107,6 +107,13 @@ class FileBrowserModel : ViewModel() {
     /** The folder holds mostly pictures and videos and has no view of its own, so it shows as gallery. */
     var isAutoGallery by mutableStateOf(false)
         private set
+
+    /**
+     * Pictures rather than rows: the automatic gallery of a photo folder, or a grid or gallery chosen for this folder.
+     * The table layout steps aside for them, as the classic one shows them.
+     */
+    val showsTiles: Boolean
+        get() = isAutoGallery || (view.isCustom && (view.type == ViewType.GRID || view.type == ViewType.GALLERY))
     var showFileNamesInGrid by mutableStateOf(true)
         private set
     var listAsCards by mutableStateOf(true)

@@ -1,0 +1,1 @@
+• Fix: Ordner mit vielen Bildern und Videos öffnen sich wieder automatisch als Galerie, jetzt auch in der Detailtabelle. Gleiches gilt für eine Galerie oder ein Raster, die du für einen einzelnen Ordner gewählt hast
