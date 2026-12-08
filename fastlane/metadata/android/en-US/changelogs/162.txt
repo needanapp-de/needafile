@@ -1,0 +1,1 @@
+• Many small files now copy to and from servers much faster: needafile copies up to eight files at once, each over a connection of its own. Tested with 100 KB files over Wi-Fi: SMB went from 50 to 185 files a second, SFTP from 60 to 175, WebDAV from 100 to 250, FTP uploads from 4 to 33. Large files still go one at a time at full speed, and pausing and resuming work as before

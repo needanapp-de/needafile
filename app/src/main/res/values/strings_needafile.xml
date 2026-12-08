@@ -100,6 +100,33 @@
     <string name="transfer_move_failed">Moving failed: %s</string>
     <string name="transfer_kind_conflict">\"%s\": a file can\'t replace a folder or the other way round</string>
     <string name="transfer_move_source_left">\"%s\" was copied, but the original couldn\'t be deleted</string>
+    <!-- the transfer card: the bar above the pill unfolds into it -->
+    <string name="transfer_details_show">Show details</string>
+    <string name="transfer_details_hide">Smaller</string>
+    <string name="transfer_details_copy">Copying to %1$s</string>
+    <string name="transfer_details_move">Moving to %1$s</string>
+    <string name="transfer_details_compress">Compressing in %1$s</string>
+    <string name="transfer_details_extract">Extracting to %1$s</string>
+    <string name="transfer_details_delete">Deleting in %1$s</string>
+    <string name="transfer_speed">%1$s/s</string>
+    <plurals name="transfer_speed_entries">
+        <item quantity="one">%1$s entry/s</item>
+        <item quantity="other">%1$s entries/s</item>
+    </plurals>
+    <string name="transfer_measuring">Measuring speed…</string>
+    <string name="transfer_remaining">≈ %1$s left</string>
+    <string name="transfer_speed_remaining">%1$s · %2$s</string>
+    <string name="transfer_amount">%1$s / %2$s</string>
+    <string name="transfer_percent">%1$d%%</string>
+    <string name="transfer_chart">Speed over the course of the work</string>
+    <string name="transfer_from">From</string>
+    <string name="transfer_to">To</string>
+    <string name="transfer_current_file">Current file</string>
+    <string name="transfer_files">Files</string>
+    <string name="duration_seconds">%1$d s</string>
+    <string name="duration_minutes_seconds">%1$d min %2$d s</string>
+    <string name="duration_minutes">%1$d min</string>
+    <string name="duration_hours_minutes">%1$d h %2$d min</string>
     <string name="delete_progress">Deleting %1$,d of %2$,d</string>
     <plurals name="delete_done">
         <item quantity="one">%d item deleted</item>

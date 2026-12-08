@@ -99,6 +99,33 @@
     <string name="transfer_move_failed">Verschieben fehlgeschlagen: %s</string>
     <string name="transfer_kind_conflict">„%s“: Eine Datei kann keinen Ordner ersetzen und umgekehrt</string>
     <string name="transfer_move_source_left">„%s“ wurde kopiert, das Original ließ sich aber nicht löschen</string>
+    <!-- die Übertragungskarte: die Leiste über der Pille klappt zu ihr auf -->
+    <string name="transfer_details_show">Details zeigen</string>
+    <string name="transfer_details_hide">Kleiner</string>
+    <string name="transfer_details_copy">Kopiere nach %1$s</string>
+    <string name="transfer_details_move">Verschiebe nach %1$s</string>
+    <string name="transfer_details_compress">Packe in %1$s</string>
+    <string name="transfer_details_extract">Entpacke nach %1$s</string>
+    <string name="transfer_details_delete">Lösche in %1$s</string>
+    <string name="transfer_speed">%1$s/s</string>
+    <plurals name="transfer_speed_entries">
+        <item quantity="one">%1$s Eintrag/s</item>
+        <item quantity="other">%1$s Einträge/s</item>
+    </plurals>
+    <string name="transfer_measuring">Geschwindigkeit wird gemessen…</string>
+    <string name="transfer_remaining">≈ %1$s übrig</string>
+    <string name="transfer_speed_remaining">%1$s · %2$s</string>
+    <string name="transfer_amount">%1$s / %2$s</string>
+    <string name="transfer_percent">%1$d %%</string>
+    <string name="transfer_chart">Geschwindigkeit im Verlauf der Arbeit</string>
+    <string name="transfer_from">Von</string>
+    <string name="transfer_to">Nach</string>
+    <string name="transfer_current_file">Aktuelle Datei</string>
+    <string name="transfer_files">Dateien</string>
+    <string name="duration_seconds">%1$d s</string>
+    <string name="duration_minutes_seconds">%1$d min %2$d s</string>
+    <string name="duration_minutes">%1$d min</string>
+    <string name="duration_hours_minutes">%1$d h %2$d min</string>
     <string name="compress_progress">Komprimiere %1$d von %2$d</string>
     <plurals name="compress_done">
         <item quantity="one">Archiv erstellt</item>

@@ -12,6 +12,7 @@ import de.needanapp.needafile.remote.ServerErrorReply
 import de.needanapp.needafile.remote.ServerFileSystem
 import de.needanapp.needafile.remote.TransferCancelledException
 import de.needanapp.needafile.remote.TransferConnection
+import de.needanapp.needafile.remote.TransferTuning
 import de.needanapp.needafile.remote.joinRemotePath
 import org.apache.commons.net.ftp.FTPConnectionClosedException
 import java.io.EOFException
@@ -27,6 +28,7 @@ import java.io.RandomAccessFile
 import java.net.SocketException
 import java.net.UnknownHostException
 import java.util.concurrent.TimeoutException
+import kotlin.concurrent.thread
 import javax.net.ssl.SSLException
 import com.hierynomus.protocol.transport.TransportException as SmbTransportException
 import net.schmizz.sshj.connection.ConnectionException as SshConnectionException
@@ -72,9 +74,14 @@ interface TransferControl {
 
 /**
  * Copies files and folders between the phone and a server so that the copy can stop and carry on: after a pause or a
- * broken connection it continues with the file it was at, from where that stopped, on a new connection. Files done
+ * broken connection it continues with the files it was at, from where they stopped, on new connections. Files done
  * before aren't copied again. On the phone a file always continues; on the server where the protocol can append
  * ([TransferConnection.canContinueWrite]), otherwise that one file starts anew.
+ *
+ * Several files go at once, each copier on a connection of its own ([TransferTuning.parallelFiles]): every file costs
+ * a few round trips to open, finish and close it, which held many small files back to a few dozen a second. Large
+ * files go one after the other all the same: alone they reach the network's speed already, and several at once would
+ * only make a disk in the NAS jump between them and leave several half files behind a pause.
  */
 class ResumableCopy private constructor(
     private val server: ServerFileSystem,
@@ -85,18 +92,46 @@ class ResumableCopy private constructor(
     /** One file; [source] and [target] are a server path and a phone path, depending on the direction. */
     private class FileJob(val source: String, val target: String, val name: String, var size: Long, val modified: Long) {
         /** Set once the target was opened for writing: from then on a retry continues it, and cancelling removes it. */
+        @Volatile
         var isStarted = false
+
+        @Volatile
+        var isDone = false
+
+        /** How much of it is copied, guarded by [progressLock]. */
+        var doneInFile = 0L
     }
+
+    /** Ends the other copiers once one of them failed, paused or was cancelled. */
+    private class StopCopying : IOException("Another copier stopped")
 
     private val folders = ArrayList<String>()
     private val jobs = ArrayList<FileJob>()
     private var isPlanned = false
     private var areFoldersMade = false
-    private var nextJob = 0
-    private var bytesBefore = 0L
+
+    /** The files still to copy in this round, large and small, and the next of each to hand out; guarded by this. */
+    private var largeQueue: List<FileJob> = emptyList()
+    private var smallQueue: List<FileJob> = emptyList()
+    private var nextLarge = 0
+    private var nextSmall = 0
+
+    private val progressLock = Any()
     private var totalBytes = 0L
-    private var hasProgressed = false
+    private var doneBytes = 0L
+    private var doneFiles = 0
+    private val active = LinkedHashSet<FileJob>()
     private var lastReport = 0L
+
+    @Volatile
+    private var hasProgressed = false
+
+    @Volatile
+    private var isStopping = false
+
+    /** The first error of this round and the file it came with, for [removePartial]. */
+    private var failure: Throwable? = null
+    private var failedJob: FileJob? = null
 
     /** Plans with [plan] once, then copies; connects anew after every pause or broken connection. */
     private fun run(plan: (TransferConnection) -> Unit) {
@@ -111,7 +146,7 @@ class ResumableCopy private constructor(
                 hasConnected = true
                 if (!isPlanned) {
                     plan(connection)
-                    totalBytes = jobs.sumOf { it.size.coerceAtLeast(0) }
+                    synchronized(progressLock) { totalBytes = jobs.sumOf { it.size.coerceAtLeast(0) } }
                     isPlanned = true
                 }
                 if (!areFoldersMade) {
@@ -119,12 +154,7 @@ class ResumableCopy private constructor(
                     areFoldersMade = true
                 }
                 control.onRunning()
-                while (nextJob < jobs.size) {
-                    copy(connection, jobs[nextJob])
-                    bytesBefore += jobs[nextJob].size.coerceAtLeast(0)
-                    nextJob++
-                    hasProgressed = true
-                }
+                copyAll(connection)
                 closeQuietly(connection)
                 return
             } catch (e: Throwable) {
@@ -165,10 +195,86 @@ class ResumableCopy private constructor(
         }
     }
 
+    /**
+     * Copies the files not done yet: this thread on [primary] takes the large ones first, then helps with the small
+     * ones; up to [TransferTuning.parallelFiles] - 1 more copiers take only small ones, on connections of their own. A
+     * copier whose connection doesn't open is left out (servers may allow only a few at once). The first error stops
+     * all of them; it is thrown once they all stopped.
+     */
+    private fun copyAll(primary: TransferConnection) {
+        val (large, small) = jobs.filter { !it.isDone }.partition { it.size >= LARGE_FILE_BYTES }
+        synchronized(progressLock) {
+            // what files had reached before a pause is reported anew from where they continue
+            active.clear()
+        }
+        synchronized(this) {
+            largeQueue = large
+            smallQueue = small
+            nextLarge = 0
+            nextSmall = 0
+            failure = null
+            failedJob = null
+        }
+        isStopping = false
+        val helpers = (1..minOf(TransferTuning.parallelFiles - 1, small.size - 1)).map { index ->
+            thread(name = "copy-$index", isDaemon = true) {
+                val connection = runCatching { server.openTransfer() }.getOrNull() ?: return@thread
+                try {
+                    copyFiles(connection, takesLarge = false)
+                } finally {
+                    closeQuietly(connection)
+                }
+            }
+        }
+        copyFiles(primary, takesLarge = true)
+        helpers.forEach { it.join() }
+        synchronized(this) { failure }?.let { throw it }
+    }
+
+    /** Takes one file after the other and copies it on [connection], until none is left or a copier failed. */
+    private fun copyFiles(connection: TransferConnection, takesLarge: Boolean) {
+        var job: FileJob? = null
+        try {
+            while (true) {
+                checkpoint()
+                job = take(takesLarge) ?: return
+                copy(connection, job)
+                finish(job)
+                hasProgressed = true
+                job = null
+            }
+        } catch (e: Throwable) {
+            synchronized(this) {
+                if (failure == null && e !is StopCopying) {
+                    failure = e
+                    failedJob = job
+                }
+            }
+            isStopping = true
+        }
+    }
+
+    private fun take(takesLarge: Boolean): FileJob? = synchronized(this) {
+        if (takesLarge && nextLarge < largeQueue.size) return largeQueue[nextLarge++]
+        smallQueue.getOrNull(nextSmall)?.also { nextSmall++ }
+    }
+
+    private fun checkpoint() {
+        if (isStopping) throw StopCopying()
+        control.checkpoint()
+    }
+
     private fun copy(connection: TransferConnection, job: FileJob) {
         val offset = if (job.isStarted) continueOffset(connection, job) else 0L
-        report(job, offset, force = true)
+        report(job, offset)
         if (isUpload) upload(connection, job, offset) else download(connection, job, offset)
+    }
+
+    private fun finish(job: FileJob) = synchronized(progressLock) {
+        job.isDone = true
+        active.remove(job)
+        doneBytes += job.size.coerceAtLeast(0)
+        doneFiles++
     }
 
     /** Where the started [job] continues: what's there already, unless its source changed meanwhile. */
@@ -188,10 +294,10 @@ class ResumableCopy private constructor(
         return (present - connection.rewriteMargin).coerceAtLeast(0L)
     }
 
-    private fun restart(job: FileJob, newSize: Long): Long {
+    private fun restart(job: FileJob, newSize: Long): Long = synchronized(progressLock) {
         totalBytes += newSize - job.size.coerceAtLeast(0)
         job.size = newSize
-        return 0L
+        0L
     }
 
     private fun download(connection: TransferConnection, job: FileJob, offset: Long) {
@@ -220,37 +326,49 @@ class ResumableCopy private constructor(
         val buffer = ByteArray(BUFFER_SIZE)
         var done = offset
         while (true) {
-            control.checkpoint()
+            checkpoint()
             val read = input.read(buffer)
             if (read < 0) break
             output.write(buffer, 0, read)
             done += read
             hasProgressed = true
-            report(job, done, force = false)
-        }
-    }
-
-    private fun report(job: FileJob, doneInFile: Long, force: Boolean) {
-        val now = SystemClock.elapsedRealtime()
-        if (force || now - lastReport >= PROGRESS_INTERVAL_MS) {
-            lastReport = now
-            onProgress(TransferProgress(job.name, nextJob + 1, jobs.size, bytesBefore + doneInFile, totalBytes))
+            report(job, done)
         }
     }
 
     /**
-     * After cancelling or failing, the file being written is incomplete and goes, unless the server answered with an
-     * error of its own: then it decided itself what became of it, and an older version may still be there.
+     * Tells how far all copiers came together, a few times a second. Under the lock, so the reports keep their order:
+     * the amount never seems to go back while several files go at once.
+     */
+    private fun report(job: FileJob, doneInFile: Long) = synchronized(progressLock) {
+        job.doneInFile = doneInFile
+        active.add(job)
+        val now = SystemClock.elapsedRealtime()
+        if (lastReport == 0L || now - lastReport >= PROGRESS_INTERVAL_MS) {
+            lastReport = now
+            val bytes = doneBytes + active.sumOf { it.doneInFile }
+            onProgress(TransferProgress(job.name, minOf(doneFiles + 1, jobs.size), jobs.size, bytes, totalBytes))
+        }
+    }
+
+    /**
+     * After cancelling or failing, the files being written are incomplete and go, unless the server answered the one
+     * that failed with an error of its own: then it decided itself what became of it, and an older version may still
+     * be there.
      */
     private fun removePartial(error: Throwable) {
         if (error is TransferPausedException) return
-        val job = jobs.getOrNull(nextJob)?.takeIf { it.isStarted } ?: return
+        val partial = jobs.filter { it.isStarted && !it.isDone }
+        if (partial.isEmpty()) return
         if (!isUpload) {
-            File(job.target).delete()
+            partial.forEach { File(it.target).delete() }
             return
         }
-        if (generateSequence(error) { it.cause }.take(MAX_CAUSE_DEPTH).any { it is ServerErrorReply }) return
-        runCatching { server.openTransfer().use { it.deleteFile(job.target) } }
+        val serverDecided = generateSequence(error) { it.cause }.take(MAX_CAUSE_DEPTH).any { it is ServerErrorReply }
+        val failed = synchronized(this) { failedJob }
+        val toRemove = partial.filterNot { serverDecided && (it === failed || failed == null) }
+        if (toRemove.isEmpty()) return
+        runCatching { server.openTransfer().use { connection -> toRemove.forEach { runCatching { connection.deleteFile(it.target) } } } }
     }
 
     private fun closeQuietly(connection: TransferConnection?) {
@@ -260,6 +378,9 @@ class ResumableCopy private constructor(
     companion object {
         private const val BUFFER_SIZE = 64 * 1024
         private const val PROGRESS_INTERVAL_MS = 150L
+
+        /** From this size on a file goes alone: it reaches the network's speed by itself. */
+        private const val LARGE_FILE_BYTES = 8L * 1024 * 1024
         private const val MAX_FOLDER_DEPTH = 100
 
         /** Copies the server [items] (folders with their content) into the phone folder [targetDir]; returns the files written. */

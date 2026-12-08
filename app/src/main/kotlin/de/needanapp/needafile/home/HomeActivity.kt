@@ -146,6 +146,13 @@ class HomeActivity : BaseActivity() {
             return false
         }
 
+        // the notification of a running copy: its card unfolded above the pill, over the folder shown anyway
+        if (intent?.getBooleanExtra(EXTRA_SHOW_TRANSFER, false) == true) {
+            intent.removeExtra(EXTRA_SHOW_TRANSFER)
+            model.showTransferDetails()
+            return false
+        }
+
         // a folder from another screen of the app, e.g. "show in folder" of a viewer
         intent?.getStringExtra(EXTRA_OPEN_FOLDER)?.let { folder ->
             intent.removeExtra(EXTRA_OPEN_FOLDER)
@@ -188,6 +195,9 @@ class HomeActivity : BaseActivity() {
         /** A local folder to show, for screens of the app that lead back to the files. */
         const val EXTRA_OPEN_FOLDER = "de.needanapp.needafile.OPEN_FOLDER"
         const val EXTRA_OPEN_SETTINGS = "de.needanapp.needafile.OPEN_SETTINGS"
+
+        /** Unfolds the card of the running copy, see [FileBrowserModel.showTransferDetails]. */
+        const val EXTRA_SHOW_TRANSFER = "de.needanapp.needafile.SHOW_TRANSFER"
         private const val BACK_AGAIN_WINDOW_MS = 5000L
     }
 }

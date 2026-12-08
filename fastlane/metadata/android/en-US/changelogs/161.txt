@@ -1,0 +1,1 @@
+• Faster transfers to servers: SMB with encryption and SFTP now use the phone's hardware encryption instead of a slow software one. SMB sends several blocks at once, SFTP more requests at a time. Tested over Wi-Fi: SMB went from 9 to 33 MB/s, SFTP from 18 to 33 MB/s, as fast as the network itself

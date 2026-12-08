@@ -4,6 +4,7 @@ import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -1105,7 +1106,8 @@ private fun SectionTitle(item: FileEntry, onClick: () -> Unit) {
 
 /**
  * Floats above the pill while the clipboard holds items: what would be pasted where, with "Paste"; during a transfer
- * its progress with "Cancel", the whole bar filling up as it goes. Gone while [isCovered] by something unfolded below it.
+ * its progress with "Cancel", the whole bar filling up as it goes. Tapped then, it unfolds into the [TransferCard] with
+ * the speed. Gone while [isCovered] by something unfolded below it.
  */
 @Composable
 fun PasteBar(
@@ -1134,17 +1136,36 @@ fun PasteBar(
     }
     // deleting fills in red, as the delete button is
     val isDeleting = running && kind == TransferKind.DELETE
+    val showsCard = running && model.transferDetailsShown
     val colors = MaterialTheme.colorScheme
+    BackHandler(enabled = showsCard && visible) { model.transferDetailsShown = false }
     AnimatedVisibility(visible = visible, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically(), modifier = modifier) {
         FloatingSurface(
             PillDefaults.shape,
             hazeState,
-            Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
-            progress = barProgress,
+            Modifier.padding(horizontal = 16.dp).fillMaxWidth().animateContentSize(),
+            // unfolded, the chart shows how far it is
+            progress = barProgress.takeUnless { showsCard },
             progressColor = if (isDeleting) colors.errorContainer else Color.Unspecified,
             onProgressColor = if (isDeleting) colors.onErrorContainer else Color.Unspecified,
         ) {
-            Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 10.dp, bottom = 10.dp)) {
+            if (showsCard) {
+                TransferCard(
+                    model,
+                    onCollapse = { model.transferDetailsShown = false },
+                    onCancel = onCancel,
+                    onPause = onPause,
+                    onResume = onResume,
+                )
+                return@FloatingSurface
+            }
+            val unfold = stringResource(R.string.transfer_details_show)
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .then(if (running) Modifier.clickable(onClickLabel = unfold) { model.transferDetailsShown = true } else Modifier)
+                    .padding(start = 20.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         val progress = model.transferProgress

@@ -1,0 +1,1 @@
+• Transfer details: while copying, moving, packing or deleting, tap the progress bar above the pill. It unfolds into a card: speed, a chart as on Windows, from and to, time left, amount, current file, pause and cancel. Tapping the notification opens the card; unfolded, the notification shows the chart too

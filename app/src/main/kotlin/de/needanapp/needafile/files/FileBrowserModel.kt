@@ -168,6 +168,11 @@ class FileBrowserModel : ViewModel() {
         private set
     var transferWaitingUntil by mutableStateOf(TransferManager.waitingUntil)
         private set
+    var transferSpeed by mutableStateOf(TransferManager.speed)
+        private set
+
+    /** The bar above the pill is unfolded into the transfer card; it folds again once the work is done. */
+    var transferDetailsShown by mutableStateOf(false)
 
     /** The running deletion takes long enough to show its progress and mark its entries; quick ones go by unseen. */
     var deletionShown by mutableStateOf(false)
@@ -705,6 +710,22 @@ class FileBrowserModel : ViewModel() {
         return crumbs
     }
 
+    /** Unfolds the transfer card, e.g. from the notification, on the files page where it shows. */
+    fun showTransferDetails() {
+        if (!TransferManager.isRunning) return
+        transferDetailsShown = true
+        filesPageRequests++
+    }
+
+    /** The folder the running work reads from, for the transfer card. */
+    val transferSourceFolder: String? get() = TransferManager.sourcePaths.firstOrNull()?.let(::parentFolder)
+
+    /** [path] with the folders it lies in, from its location down, for the transfer card: "Internal › DCIM › Camera". */
+    fun placeTrail(path: String): String = breadcrumbs(path).joinToString(PLACE_SEPARATOR) { it.first }
+
+    /** What the transfer card calls [path] in its heading: a server, archive or vault by its name, a phone folder by its own. */
+    fun placeName(path: String): String = if (path.isVirtualPath()) locationLabel(path) else breadcrumbs(path).lastOrNull()?.first.orEmpty()
+
     /** A readable place, e.g. "Internal/Download" or "NAS:/photos". */
     fun displayPath(path: String): String = when {
         path.isRemotePath() -> "${locationLabel(path)}:${path.getRemoteServerPath()}"
@@ -798,6 +819,7 @@ class FileBrowserModel : ViewModel() {
         transferState = TransferManager.state
         transferProblem = TransferManager.problem
         transferWaitingUntil = TransferManager.waitingUntil
+        transferSpeed = TransferManager.speed
         if (transferRunning && transferKind == TransferKind.DELETE && !deletionShown && deletionTimer == null) {
             deletionTimer = viewModelScope.launch {
                 delay(QUIET_DELETION_MS)
@@ -813,6 +835,7 @@ class FileBrowserModel : ViewModel() {
             items = items.filterNot { it.path in gone }
             searchResults = searchResults?.filterNot { it.path in gone }
         }
+        transferDetailsShown = false
         val wasShown = deletionShown
         deletionTimer?.cancel()
         deletionTimer = null
@@ -901,6 +924,7 @@ class FileBrowserModel : ViewModel() {
 
         /** How long a deletion runs unseen; most are over by then, so nothing flashes up. */
         private const val QUIET_DELETION_MS = 500L
+        private const val PLACE_SEPARATOR = " › "
     }
 }
 

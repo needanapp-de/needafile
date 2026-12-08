@@ -8,15 +8,18 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.wifi.WifiManager
+import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.text.format.DateFormat
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import de.needanapp.needafile.R
@@ -154,7 +157,7 @@ class TransferService : Service() {
         setForegroundServiceBehavior(
             if (kind == TransferKind.DELETE) NotificationCompat.FOREGROUND_SERVICE_DEFERRED else NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE,
         )
-        setContentIntent(getOpenAppIntent())
+        setContentIntent(getOpenAppIntent(showDetails = true))
         val state = TransferManager.state
         when {
             state == TransferState.PAUSED -> addAction(0, getString(R.string.transfer_resume), getServiceIntent(ACTION_RESUME, REQUEST_RESUME))
@@ -181,8 +184,14 @@ class TransferService : Service() {
             TransferState.RUNNING -> if (progress == null) {
                 setContentTitle(getString(R.string.transfer_preparing))
             } else {
-                setContentTitle(getString(kind.progress, progress.fileIndex, progress.fileCount))
+                val title = getString(kind.progress, progress.fileIndex, progress.fileCount)
+                setContentTitle(title)
                 setContentText(detail)
+                // unfolded: the speed and its chart, as in the transfer card
+                buildDetails(kind, progress, title, detail)?.let { details ->
+                    setStyle(NotificationCompat.DecoratedCustomViewStyle())
+                    setCustomBigContentView(details)
+                }
             }
         }
         val fraction = kind.fraction(progress)
@@ -191,6 +200,37 @@ class TransferService : Service() {
             state == TransferState.RUNNING -> setProgress(0, 0, true)
         }
     }.build()
+
+    /** The unfolded notification of running work, once its speed is measured: speed and time left, chart, file and amount. */
+    private fun buildDetails(kind: TransferKind, progress: TransferProgress, title: String, detail: String?): RemoteViews? {
+        val speed = TransferManager.speed
+        val fraction = kind.fraction(progress)
+        val chart = speed.chartMask(fraction, CHART_WIDTH_PX, CHART_HEIGHT_PX) ?: return null
+        val speedText = formatSpeed(kind, speed.current)
+        val remaining = speed.remainingMillis(kind.amount(progress), kind.total(progress))
+        return RemoteViews(packageName, R.layout.notification_transfer_details).apply {
+            setTextViewText(R.id.transfer_title, title)
+            setTextViewText(
+                R.id.transfer_speed,
+                remaining?.let { getString(R.string.transfer_speed_remaining, speedText, getString(R.string.transfer_remaining, formatDuration(it))) } ?: speedText,
+            )
+            setImageViewBitmap(R.id.transfer_chart, chart)
+            setInt(R.id.transfer_chart, "setColorFilter", chartColor(kind))
+            setTextViewText(R.id.transfer_detail, detail)
+        }
+    }
+
+    /** The system's accent, light on a dark shade and dark on a light one; deleting in its error red (Android 15+). */
+    private fun chartColor(kind: TransferKind): Int {
+        val isNight = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        val color = when {
+            kind == TransferKind.DELETE && Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM ->
+                if (isNight) android.R.color.system_error_200 else android.R.color.system_error_600
+            isNight -> android.R.color.system_accent1_200
+            else -> android.R.color.system_accent1_600
+        }
+        return getColor(color)
+    }
 
     private fun formatTime(time: Long): String = DateFormat.getTimeFormat(this).format(Date(time))
 
@@ -206,9 +246,12 @@ class TransferService : Service() {
         notificationManager.notify(NOTIFICATION_ID_RESULT, notification)
     }
 
-    private fun getOpenAppIntent(): PendingIntent {
+    /** Opens the app; from the progress notification with the transfer card unfolded ([showDetails]). */
+    private fun getOpenAppIntent(showDetails: Boolean = false): PendingIntent {
         val intent = Intent(this, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        return PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        if (showDetails) intent.putExtra(HomeActivity.EXTRA_SHOW_TRANSFER, true)
+        val requestCode = if (showDetails) REQUEST_DETAILS else REQUEST_OPEN
+        return PendingIntent.getActivity(this, requestCode, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
     private fun getServiceIntent(action: String, requestCode: Int): PendingIntent {
@@ -254,12 +297,18 @@ class TransferService : Service() {
         /** How long a deletion runs before its progress shows as notification. */
         private const val QUIET_DELETE_MS = 3000L
         private const val PROGRESS_MAX = 1000
+
+        /** The chart bitmap of the notification; stretched to its width, small to send twice a second. */
+        private const val CHART_WIDTH_PX = 600
+        private const val CHART_HEIGHT_PX = 112
         private const val ACTION_CANCEL = "de.needanapp.needafile.action.CANCEL_TRANSFER"
         private const val ACTION_PAUSE = "de.needanapp.needafile.action.PAUSE_TRANSFER"
         private const val ACTION_RESUME = "de.needanapp.needafile.action.RESUME_TRANSFER"
         private const val REQUEST_CANCEL = 1
         private const val REQUEST_PAUSE = 2
         private const val REQUEST_RESUME = 3
+        private const val REQUEST_OPEN = 0
+        private const val REQUEST_DETAILS = 4
     }
 }
 

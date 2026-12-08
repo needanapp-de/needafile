@@ -66,6 +66,9 @@ class SmbManager(private val server: RemoteServer) : ServerFileSystem {
             .withTimeout(timeoutMs, TimeUnit.MILLISECONDS)
             .withEncryptData(true) // SMB 3 servers then encrypt everything, shares requiring encryption need it
             .withDirectoryLeasingEnabled(false) // SMBJ would serve listings from a cache otherwise
+            .withReadBufferSize(TransferTuning.smbBlockSize)
+            .withWriteBufferSize(TransferTuning.smbBlockSize)
+            .apply { if (TransferTuning.smbPlatformCrypto) withSecurityProvider(SmbCryptoProvider()) }
             .build()
         val client = SMBClient(config)
         try {
@@ -227,6 +230,11 @@ class SmbManager(private val server: RemoteServer) : ServerFileSystem {
 
     /** A connection of its own for one copy; writes go at any offset, so uploads continue where they stopped. */
     private inner class SmbTransfer(private val smb: SmbSession) : TransferConnection {
+        private val inFlight = TransferTuning.smbInFlight
+        private val protocol get() = smb.session.connection.negotiatedProtocol
+        private val readSize get() = minOf(TransferTuning.smbBlockSize, protocol.maxReadSize)
+        private val writeSize get() = minOf(TransferTuning.smbBlockSize, protocol.maxWriteSize)
+
         override fun checkTarget(path: String) {
             if (splitPath(path).first.isEmpty()) throw LocalizedException(R.string.remote_error_copy_into_share_only)
         }
@@ -261,6 +269,10 @@ class SmbManager(private val server: RemoteServer) : ServerFileSystem {
                 SMB2CreateDisposition.FILE_OPEN,
                 EnumSet.of(SMB2CreateOptions.FILE_NON_DIRECTORY_FILE),
             ).use { remoteFile ->
+                if (inFlight > 1) {
+                    SmbParallelInput(remoteFile, offset, readSize, inFlight).use(block)
+                    return
+                }
                 // SMBJ's stream skips by moving its read position, nothing is read for it
                 remoteFile.inputStream.use { input ->
                     if (input.skip(offset) != offset) throw EOFException()
@@ -281,7 +293,11 @@ class SmbManager(private val server: RemoteServer) : ServerFileSystem {
             ).use { remoteFile ->
                 // continuing cuts the file at the offset and appends from there
                 if (offset > 0) remoteFile.setLength(offset)
-                remoteFile.getOutputStream(offset > 0).use(block)
+                if (inFlight > 1) {
+                    SmbParallelOutput(remoteFile, offset, writeSize, inFlight).use(block)
+                } else {
+                    remoteFile.getOutputStream(offset > 0).use(block)
+                }
 
                 // set on the still open handle, so closing it doesn't bump the time again
                 runCatching {
@@ -292,6 +308,9 @@ class SmbManager(private val server: RemoteServer) : ServerFileSystem {
         }
 
         override val canContinueWrite = true
+
+        // with several writes on their way the server may have kept a later block but not an earlier
+        override val rewriteMargin get() = if (inFlight > 1) inFlight.toLong() * writeSize else 0L
 
         override fun deleteFile(path: String) {
             val (share, sharePath) = splitPath(path)
@@ -382,7 +401,7 @@ class SmbManager(private val server: RemoteServer) : ServerFileSystem {
         private const val CONNECT_TIMEOUT_MS = 20000
         private const val BROWSE_TIMEOUT_MS = 20000L
 
-        // reads and writes go in chunks of up to 1 MB, give slow links time for those
+        // reads and writes go in blocks of up to 512 KiB, four on their way at once: give slow links time for those
         private const val TRANSFER_TIMEOUT_MS = 60000L
 
         private const val STYPE_MASK = 0xF

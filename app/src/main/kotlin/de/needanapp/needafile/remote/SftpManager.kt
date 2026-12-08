@@ -31,7 +31,9 @@ class SftpManager(private val server: RemoteServer, private val knownHosts: Know
 
     private fun buildClient(): SSHClient {
         ensureBouncyCastle()
-        val ssh = SSHClient(DefaultConfig())
+        val config = DefaultConfig()
+        if (TransferTuning.sftpPlatformCiphers) SshPlatformCiphers.preferIn(config)
+        val ssh = SSHClient(config)
         val verifier = knownHosts.Verifier()
         ssh.addHostKeyVerifier(verifier)
         ssh.connectTimeout = CONNECT_TIMEOUT_MS
@@ -163,6 +165,8 @@ class SftpManager(private val server: RemoteServer, private val knownHosts: Know
 
     /** A connection of its own for one copy; writes go at any offset, so uploads continue where they stopped. */
     private inner class SftpTransfer(private val ssh: SSHClient, private val sftp: SFTPClient) : TransferConnection {
+        private val inFlight = TransferTuning.sftpInFlight
+
         override fun list(path: String) = sftp.ls(path)
             .filter { it.name != "." && it.name != ".." }
             .map { toBrowserFile(sftp, it) }
@@ -179,14 +183,14 @@ class SftpManager(private val server: RemoteServer, private val knownHosts: Know
 
         override fun read(path: String, offset: Long, block: (InputStream) -> Unit) {
             sftp.open(path, EnumSet.of(OpenMode.READ)).use { remoteFile ->
-                remoteFile.ReadAheadRemoteFileInputStream(MAX_UNCONFIRMED_REQUESTS, offset).use(block)
+                remoteFile.ReadAheadRemoteFileInputStream(inFlight, offset).use(block)
             }
         }
 
         override fun write(path: String, offset: Long, length: Long, modified: Long, block: (OutputStream) -> Unit) {
             val modes = if (offset > 0) EnumSet.of(OpenMode.WRITE) else EnumSet.of(OpenMode.WRITE, OpenMode.CREAT, OpenMode.TRUNC)
             sftp.open(path, modes).use { remoteFile ->
-                remoteFile.RemoteFileOutputStream(offset, MAX_UNCONFIRMED_REQUESTS).use(block)
+                remoteFile.RemoteFileOutputStream(offset, inFlight).use(block)
             }
             val mtime = modified / 1000
             runCatching { sftp.setattr(path, FileAttributes.Builder().withAtimeMtime(mtime, mtime).build()) }
@@ -195,7 +199,7 @@ class SftpManager(private val server: RemoteServer, private val knownHosts: Know
         override val canContinueWrite = true
 
         // several writes are on their way at once, the server may have kept a later one but not an earlier
-        override val rewriteMargin = MAX_UNCONFIRMED_REQUESTS * WRITE_CHUNK_SIZE
+        override val rewriteMargin = inFlight * WRITE_CHUNK_SIZE
 
         override fun deleteFile(path: String) = sftp.rm(path)
 
@@ -236,7 +240,6 @@ class SftpManager(private val server: RemoteServer, private val knownHosts: Know
 
     companion object {
         private const val CONNECT_TIMEOUT_MS = 20000
-        private const val MAX_UNCONFIRMED_REQUESTS = 16
         private const val WRITE_CHUNK_SIZE = 32 * 1024L
 
         @Volatile
@@ -244,14 +247,15 @@ class SftpManager(private val server: RemoteServer, private val knownHosts: Know
 
         /**
          * Android ships a stripped-down BouncyCastle; replace it with sshj's full provider so
-         * modern key exchange/cipher algorithms are available.
+         * modern key exchange/cipher algorithms are available. sshj asks for it by name, so it goes last: put first,
+         * it took over all crypto of the app (vaults, backups) from Android's own, much faster provider.
          */
         private fun ensureBouncyCastle() {
             if (bouncyCastleReady) return
             synchronized(this) {
                 if (bouncyCastleReady) return
                 Security.removeProvider("BC")
-                Security.insertProviderAt(org.bouncycastle.jce.provider.BouncyCastleProvider(), 1)
+                Security.addProvider(org.bouncycastle.jce.provider.BouncyCastleProvider())
                 bouncyCastleReady = true
             }
         }

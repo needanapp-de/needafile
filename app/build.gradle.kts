@@ -106,6 +106,8 @@ android {
 
     sourceSets {
         getByName("main").java.directories.add("src/main/kotlin")
+        // the measuring tool for server copies, never in a release
+        getByName("debug").java.directories.add("src/debug/kotlin")
     }
 
     compileOptions {

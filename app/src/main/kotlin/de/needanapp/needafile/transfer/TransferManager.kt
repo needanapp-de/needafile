@@ -48,6 +48,9 @@ object TransferManager {
     sealed class Event {
         data class Progress(val progress: TransferProgress?) : Event()
         data object StateChanged : Event()
+
+        /** A new sample of the [speed]. */
+        data object SpeedChanged : Event()
         data class Finished(val targetPath: String, val itemCount: Int, val kind: TransferKind, val error: Throwable?, val bytes: Long = 0) : Event()
     }
 
@@ -105,6 +108,20 @@ object TransferManager {
     /** Whether the running copy involves a server; only those can pause. */
     var canPause = false
         private set
+
+    private val speedMeter = TransferSpeedMeter()
+
+    /** How fast the running work goes, sampled every second; for the transfer card. */
+    val speed: TransferSpeed get() = speedMeter.speed
+
+    /** Takes the speed samples while the work runs. */
+    private val speedTicker = object : Runnable {
+        override fun run() {
+            if (!isRunning) return
+            if (speedMeter.tick(SystemClock.elapsedRealtime())) dispatch(Event.SpeedChanged)
+            mainHandler.postDelayed(this, SPEED_TICK_MS)
+        }
+    }
 
     /** Whether the main screen is in the foreground, results are then shown there instead of as notification. */
     var isUiVisible = false
@@ -227,6 +244,9 @@ object TransferManager {
         this.targetPath = targetPath
         this.sourcePaths = sourcePaths
         this.kind = kind
+        speedMeter.reset()
+        mainHandler.removeCallbacks(speedTicker)
+        mainHandler.postDelayed(speedTicker, SPEED_TICK_MS)
         dispatch(Event.Progress(null))
         ContextCompat.startForegroundService(context, Intent(context, TransferService::class.java))
     }
@@ -275,6 +295,7 @@ object TransferManager {
         mainHandler.post {
             if (isRunning) {
                 currentProgress = progress
+                speedMeter.onProgress(kind.amount(progress), kind.fraction(progress), SystemClock.elapsedRealtime())
                 dispatch(Event.Progress(progress))
             }
         }
@@ -291,6 +312,8 @@ object TransferManager {
             pendingItems = emptyList()
             pendingJob = null
             onJobFinished = null
+            mainHandler.removeCallbacks(speedTicker)
+            speedMeter.reset()
             work?.let(BusyWork::end)
             work = null
             // the clipboard stays filled after a failure, so pasting can simply be retried
@@ -315,6 +338,8 @@ object TransferManager {
         mainHandler.post {
             // paused, the display may go off; waiting for the connection, the copy still goes on by itself
             work?.isPaused = newState == TransferState.PAUSED
+            // paused or waiting, the speed measures nothing; going on, it starts anew
+            if (newState == TransferState.RUNNING) speedMeter.resume(SystemClock.elapsedRealtime()) else speedMeter.stop()
             dispatch(Event.StateChanged)
         }
     }
@@ -508,6 +533,9 @@ object TransferManager {
 
     private const val TRANSFER_STAGING_FOLDER = "transfer_staging"
     private const val JOB_PROGRESS_INTERVAL_MS = 200L
+
+    /** How often the speed meter is asked for a sample, which it takes once a second. */
+    private const val SPEED_TICK_MS = 250L
 
     /** How long a broken connection is waited for before the copy pauses. */
     private val MAX_OUTAGE_MS = TimeUnit.HOURS.toMillis(1)

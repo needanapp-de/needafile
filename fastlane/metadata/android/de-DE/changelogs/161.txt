@@ -1,0 +1,1 @@
+• Schnellere Übertragungen zu Servern: SMB mit Verschlüsselung und SFTP nutzen jetzt die Hardware-Verschlüsselung des Handys statt einer langsamen Software-Lösung. SMB schickt mehrere Blöcke gleichzeitig, SFTP mehr Anfragen auf einmal. Im Test per WLAN: SMB von 9 auf 33 MB/s, SFTP von 18 auf 33 MB/s, also so schnell wie das Netz selbst
