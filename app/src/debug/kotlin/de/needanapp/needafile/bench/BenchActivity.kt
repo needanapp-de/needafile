@@ -14,6 +14,8 @@ import com.hierynomus.security.bc.BCSecurityProvider
 import com.hierynomus.smbj.SMBClient
 import com.hierynomus.smbj.SmbConfig
 import de.needanapp.needafile.remote.AUTH_PASSWORD
+import de.needanapp.needafile.remote.FTP_TLS_EXPLICIT
+import de.needanapp.needafile.remote.FTP_TLS_NONE
 import de.needanapp.needafile.remote.RemoteConnections
 import de.needanapp.needafile.remote.RemoteServer
 import de.needanapp.needafile.remote.RemoteServersStore
@@ -573,7 +575,7 @@ class BenchActivity : Activity() {
             username = if (needsLogin) args.getString("user").orEmpty() else "",
             password = if (needsLogin) args.getString("pass").orEmpty() else "",
             url = if (type == SERVER_TYPE_WEBDAV) "http://$host:${args.getString("port")}/" else "",
-            allowPlain = type == SERVER_TYPE_FTP,
+            ftpTls = if (type == SERVER_TYPE_FTP) FTP_TLS_NONE else FTP_TLS_EXPLICIT,
         )
         return server to false
     }

@@ -44,7 +44,6 @@ import de.needanapp.design.components.SettingsGroup
 import de.needanapp.design.components.SignalCircularProgressIndicator
 import de.needanapp.design.components.StatusTile
 import de.needanapp.design.components.StatusTone
-import de.needanapp.design.components.SwitchTile
 import de.needanapp.design.components.TextFieldRow
 import de.needanapp.design.components.TileCard
 import de.needanapp.design.components.scrollbar
@@ -57,6 +56,7 @@ import de.needanapp.needafile.remote.AUTH_KEY
 import de.needanapp.needafile.remote.AUTH_PASSWORD
 import de.needanapp.needafile.remote.FTP_TLS_EXPLICIT
 import de.needanapp.needafile.remote.FTP_TLS_IMPLICIT
+import de.needanapp.needafile.remote.FTP_TLS_NONE
 import de.needanapp.needafile.remote.NeedsTrustDecision
 import de.needanapp.needafile.remote.PlainFtpRequiredException
 import de.needanapp.needafile.remote.RemoteConnections
@@ -96,7 +96,6 @@ class ServerForm(private val existing: RemoteServer?) {
     var share by mutableStateOf(existing?.share.orEmpty())
     var ftpTls by mutableStateOf(existing?.ftpTls ?: FTP_TLS_EXPLICIT)
         private set
-    var allowPlain by mutableStateOf(existing?.allowPlain ?: false)
 
     /** Shown below the fields once the user tried to save or test. */
     var showErrors by mutableStateOf(false)
@@ -124,6 +123,15 @@ class ServerForm(private val existing: RemoteServer?) {
             port = defaultPort(newType, ftpTls).toString()
         }
         type = newType
+    }
+
+    /**
+     * The port connecting as [serverType] with FTP encryption [mode] would use: a port the user typed stays when
+     * switching (see [selectType] and [selectFtpTls]), otherwise it's that choice's default.
+     */
+    fun portFor(serverType: String, mode: Int = ftpTls): Int {
+        val typed = port.toIntOrNull()?.takeIf { it != defaultPort(type, ftpTls) }
+        return typed ?: defaultPort(serverType, mode)
     }
 
     fun selectFtpTls(mode: Int) {
@@ -163,7 +171,6 @@ class ServerForm(private val existing: RemoteServer?) {
             share = ""
             url = ""
             ftpTls = FTP_TLS_EXPLICIT
-            allowPlain = false
         }
         when (type) {
             SERVER_TYPE_WEBDAV -> {
@@ -176,7 +183,6 @@ class ServerForm(private val existing: RemoteServer?) {
 
             SERVER_TYPE_FTP -> {
                 server.ftpTls = ftpTls
-                server.allowPlain = allowPlain
                 server.initialPath = initialPath.trim().ifEmpty { "/" }
             }
 
@@ -337,7 +343,9 @@ fun ServerEditor(form: ServerForm, contentPadding: PaddingValues, nestedScrollCo
                                 summary = if (option == SERVER_TYPE_WEBDAV) {
                                     stringResource(R.string.webdav_scheme)
                                 } else {
-                                    stringResource(R.string.server_port_summary, ServerForm.defaultPort(option, form.ftpTls))
+                                    // the chosen protocol shows the port it connects to, the others their default
+                                    val port = if (option == type) form.portFor(option) else ServerForm.defaultPort(option, form.ftpTls)
+                                    stringResource(R.string.server_port_summary, port)
                                 },
                             )
                         }
@@ -393,35 +401,38 @@ fun ServerEditor(form: ServerForm, contentPadding: PaddingValues, nestedScrollCo
         if (isFtp) {
             item {
                 TileCard(stringResource(R.string.server_encryption), cardPadding) {
-                    line(
-                        listOf(FTP_TLS_EXPLICIT, FTP_TLS_IMPLICIT).map { mode ->
-                            { m, shape ->
-                                ChoiceTile(
-                                    stringResource(if (mode == FTP_TLS_IMPLICIT) R.string.server_ftps_implicit else R.string.server_ftps_explicit),
-                                    form.ftpTls == mode,
-                                    {
-                                        form.selectFtpTls(mode)
-                                        test = TestState.Idle
-                                    },
-                                    shape,
-                                    m,
-                                    Icons.Outlined.Lock,
-                                    summary = stringResource(R.string.server_port_summary, ServerForm.defaultPort(SERVER_TYPE_FTP, mode)),
-                                )
-                            }
-                        },
-                    )
-                    line({ m, shape ->
-                        SwitchTile(
-                            stringResource(R.string.server_allow_plain),
-                            form.allowPlain,
-                            { allowed -> form.allowPlain = allowed },
-                            shape,
-                            m,
-                            Icons.Outlined.NoEncryption,
-                            summary = stringResource(R.string.server_allow_plain_summary),
+                    // FTPS side by side, unencrypted below them with its warning
+                    listOf(listOf(FTP_TLS_EXPLICIT, FTP_TLS_IMPLICIT), listOf(FTP_TLS_NONE)).forEach { modes ->
+                        line(
+                            modes.map { mode ->
+                                { m, shape ->
+                                    val port = form.portFor(SERVER_TYPE_FTP, mode)
+                                    ChoiceTile(
+                                        stringResource(
+                                            when (mode) {
+                                                FTP_TLS_IMPLICIT -> R.string.server_ftps_implicit
+                                                FTP_TLS_NONE -> R.string.server_ftp_plain
+                                                else -> R.string.server_ftps_explicit
+                                            },
+                                        ),
+                                        form.ftpTls == mode,
+                                        {
+                                            form.selectFtpTls(mode)
+                                            test = TestState.Idle
+                                        },
+                                        shape,
+                                        m,
+                                        if (mode == FTP_TLS_NONE) Icons.Outlined.NoEncryption else Icons.Outlined.Lock,
+                                        summary = if (mode == FTP_TLS_NONE) {
+                                            stringResource(R.string.server_ftp_plain_summary, port)
+                                        } else {
+                                            stringResource(R.string.server_port_summary, port)
+                                        },
+                                    )
+                                }
+                            },
                         )
-                    })
+                    }
                 }
             }
         }
@@ -504,7 +515,7 @@ fun ServerEditor(form: ServerForm, contentPadding: PaddingValues, nestedScrollCo
             decision,
             onTrusted = {
                 // the form keeps the decision, so saving the server stores it
-                if (decision is PlainFtpRequiredException) form.allowPlain = true
+                if (decision is PlainFtpRequiredException) form.selectFtpTls(FTP_TLS_NONE)
                 runTest()
             },
             onDismiss = { trustPrompt = null },

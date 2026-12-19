@@ -73,7 +73,7 @@ Fingerabdruck (SHA-256) des Signaturzertifikats, zum Prüfen der APK:
 
 ### Netzwerk
 
-- SFTP (mit Prüfung des Server-Schlüssels), SMB, WebDAV und FTPS; unverschlüsseltes FTP nur nach Rückfrage pro Server
+- SFTP (mit Prüfung des Server-Schlüssels), SMB, WebDAV und FTPS; unverschlüsseltes FTP nur, wenn es für den Server gewählt ist
 - Selbst signierte Zertifikate erst nach Bestätigung des Fingerabdrucks, Warnung bei Änderung
 - Passwörter verschlüsselt im Android Keystore
 - Findet Server im Netzwerk (Bonjour/mDNS, WS-Discovery)
@@ -111,7 +111,7 @@ needafile ist freie Software (GPL-3.0). Netzwerkzugriff braucht die App nur für
 - Interner Speicher, SD-Karte, USB und (optional) Root
 - Server-Verbindungen: SFTP (mit Prüfung des Server-Schlüssels), SMB, WebDAV und FTPS (explizit oder implizit;
   selbst signierte Zertifikate nach Bestätigung des Fingerabdrucks, Warnung bei Änderung), unverschlüsseltes FTP
-  nur nach Rückfrage pro Server; Zugangsdaten verschlüsselt im Android Keystore
+  nur, wenn es für den Server gewählt ist; Zugangsdaten verschlüsselt im Android Keystore
 - Server im Netzwerk finden: Bonjour/mDNS (SMB, SFTP/SSH, WebDAV, FTP) und Windows-Rechner bzw. NAS per WS-Discovery
 - Einstellungen sichern und wiederherstellen: Darstellung, Einstellungen und Server (mit Passwörtern,
   bestätigten Schlüsseln und Zertifikaten) in einer per Passwort verschlüsselten Datei (Argon2id, AES-256-GCM); beim
@@ -257,7 +257,7 @@ Fingerprint (SHA-256) of the signing certificate, to check the APK:
 
 ### Network
 
-- SFTP (the server key is checked), SMB, WebDAV and FTPS; unencrypted FTP only after asking, per server
+- SFTP (the server key is checked), SMB, WebDAV and FTPS; unencrypted FTP only when chosen for the server
 - Self-signed certificates only after confirming their fingerprint, with a warning when they change
 - Passwords are kept encrypted in the Android Keystore
 - Finds servers in the network (Bonjour/mDNS, WS-Discovery)
@@ -294,8 +294,8 @@ needafile is free software (GPL-3.0). The app only needs network access for the 
 
 - Internal storage, SD card, USB and (optionally) root
 - Server connections: SFTP (the server key is checked), SMB, WebDAV and FTPS (explicit or implicit; self-signed
-  certificates after confirming their fingerprint, warning when they change), unencrypted FTP only after asking, per
-  server; credentials encrypted in the Android Keystore
+  certificates after confirming their fingerprint, warning when they change), unencrypted FTP only when chosen for
+  the server; credentials encrypted in the Android Keystore
 - Find servers in the network: Bonjour/mDNS (SMB, SFTP/SSH, WebDAV, FTP) and Windows computers or NAS via
   WS-Discovery
 - Back up and restore settings: appearance, settings and servers (with passwords, confirmed keys and certificates)

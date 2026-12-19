@@ -10,6 +10,7 @@ import de.needanapp.needafile.R
 import de.needanapp.needafile.files.serverIdOf
 import de.needanapp.needafile.remote.RemoteConnections
 import de.needanapp.needafile.remote.RemoteServersStore
+import de.needanapp.needafile.remote.ServerCategoriesStore
 import de.needanapp.needafile.security.KnownCertificates
 import de.needanapp.needafile.security.KnownHosts
 import de.needanapp.needafile.settings.SettingKeys
@@ -184,12 +185,14 @@ object AppBackup {
 
     private fun exportServers(context: Context) = JSONObject()
         .put(SERVER_LIST, RemoteServersStore.exportPlain(context))
+        .put(SERVER_CATEGORIES, ServerCategoriesStore.exportAll(context))
         .put(KNOWN_HOSTS, exportEntries(context, KnownHosts.PREFS_NAME))
         .put(KNOWN_CERTIFICATES, exportEntries(context, KnownCertificates.PREFS_NAME))
 
     private fun importServers(context: Context, json: JSONObject) {
         RemoteConnections.closeAll()
         RemoteServersStore.importPlain(context, json.optJSONArray(SERVER_LIST) ?: JSONArray())
+        ServerCategoriesStore.importAll(context, json.optJSONArray(SERVER_CATEGORIES))
         importEntries(context, KnownHosts.PREFS_NAME, json.optJSONObject(KNOWN_HOSTS))
         importEntries(context, KnownCertificates.PREFS_NAME, json.optJSONObject(KNOWN_CERTIFICATES))
 
@@ -237,6 +240,7 @@ object AppBackup {
     private const val APP_MARKER = "needafile"
     private const val FORMAT = 1
     private const val KNOWN_HOSTS = "knownHosts"
+    private const val SERVER_CATEGORIES = "categories"
     private const val KNOWN_CERTIFICATES = "knownCertificates"
     private const val MAX_FILE_SIZE = BackupCrypto.MAX_CONTENT_SIZE
     private const val MAX_TEXT_LENGTH = 4096

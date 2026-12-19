@@ -214,6 +214,19 @@ class Config(private val context: Context) {
         get() = prefs.getString(SettingKeys.SERVERS, "[]").orEmpty()
         set(value) = prefs.edit().putString(SettingKeys.SERVERS, value).apply()
 
+    /** Raw JSON list of the categories the servers are sorted into, in their order (see ServerCategoriesStore). */
+    var serverCategoriesJson: String
+        get() = prefs.getString(SettingKeys.SERVER_CATEGORIES, "[]").orEmpty()
+        set(value) = prefs.edit().putString(SettingKeys.SERVER_CATEGORIES, value).apply()
+
+    /**
+     * The category open on the servers page: a category's id, [de.needanapp.needafile.remote.UNSORTED_SERVERS] for the
+     * servers without one, empty when all are closed.
+     */
+    var openServerCategory: String
+        get() = prefs.getString(SettingKeys.OPEN_SERVER_CATEGORY, "").orEmpty()
+        set(value) = prefs.edit().putString(SettingKeys.OPEN_SERVER_CATEGORY, value).apply()
+
     /**
      * The launcher icon: an [de.needanapp.needafile.system.AppIconMotif] name or [LauncherIcon.CLASSIC] for the classic
      * icon in [appIconChoice]'s color. Unset, it is the standard motif, unless a color was picked before the motifs came.
@@ -315,6 +328,8 @@ object SettingKeys {
     const val COMPRESS_PART_SIZE = "compress.part_size"
     const val COMPRESS_SOLID = "compress.solid"
     const val SERVERS = "servers"
+    const val SERVER_CATEGORIES = "servers.categories"
+    const val OPEN_SERVER_CATEGORY = "servers.open_category"
     const val APP_ICON = "app_icon"
     const val APP_ICON_MOTIF = "app_icon_motif"
     const val VAULT_LOCK_MINUTES = "vault.lock_minutes"

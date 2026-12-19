@@ -45,8 +45,8 @@ object RemoteServersStore {
                         domain = o.optString("domain"),
                         share = o.optString("share"),
                         url = o.optString("url"),
-                        ftpTls = o.optInt("ftpTls", FTP_TLS_EXPLICIT),
-                        allowPlain = o.optBoolean("allowPlain", false),
+                        ftpTls = ftpTls(o),
+                        category = o.optString(CATEGORY),
                     )
                 )
             }
@@ -75,7 +75,7 @@ object RemoteServersStore {
             o.put("share", s.share)
             o.put("url", s.url)
             o.put("ftpTls", s.ftpTls)
-            o.put("allowPlain", s.allowPlain)
+            if (s.category.isNotEmpty()) o.put(CATEGORY, s.category)
             array.put(o)
         }
         return array
@@ -105,6 +105,38 @@ object RemoteServersStore {
         context.config.remoteServersJson = stored.toString()
     }
 
+    /**
+     * Sorts the servers of [serverIds] into the category [categoryId] (empty for none). Like [add], it changes the stored
+     * list as it is, without decrypting and encrypting the secrets again.
+     */
+    /**
+     * The FTP encryption of the stored server [o]. Up to 0.112.0 unencrypted FTP was a switch ("allowPlain") next to
+     * FTPS explicit, used when the server refused FTPS; such servers are unencrypted now.
+     */
+    private fun ftpTls(o: JSONObject): Int {
+        val tls = o.optInt("ftpTls", FTP_TLS_EXPLICIT)
+        return if (tls == FTP_TLS_EXPLICIT && o.optBoolean("allowPlain")) FTP_TLS_NONE else tls
+    }
+
+    fun setCategory(context: Context, serverIds: Set<String>, categoryId: String) = changeStored(context) { o ->
+        if (o.optString("id") in serverIds) putCategory(o, categoryId)
+    }
+
+    /** Takes every server out of the category [categoryId], e.g. when it is deleted; they then have none. */
+    fun clearCategory(context: Context, categoryId: String) = changeStored(context) { o ->
+        if (o.optString(CATEGORY) == categoryId) putCategory(o, "")
+    }
+
+    private fun putCategory(o: JSONObject, categoryId: String) {
+        if (categoryId.isEmpty()) o.remove(CATEGORY) else o.put(CATEGORY, categoryId)
+    }
+
+    private fun changeStored(context: Context, change: (JSONObject) -> Unit) {
+        val stored = JSONArray(context.config.remoteServersJson)
+        for (i in 0 until stored.length()) stored.optJSONObject(i)?.let(change)
+        context.config.remoteServersJson = stored.toString()
+    }
+
     fun delete(context: Context, serverId: String) {
         val servers = getServers(context)
         servers.removeAll { it.id == serverId }
@@ -113,3 +145,5 @@ object RemoteServersStore {
 
     fun getServer(context: Context, serverId: String) = getServers(context).firstOrNull { it.id == serverId }
 }
+
+private const val CATEGORY = "category"

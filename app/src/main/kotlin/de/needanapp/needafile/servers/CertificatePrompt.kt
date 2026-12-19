@@ -26,6 +26,7 @@ import de.needanapp.design.components.TileCard
 import de.needanapp.needafile.R
 import de.needanapp.needafile.remote.HostKeyException
 import de.needanapp.needafile.remote.NeedsTrustDecision
+import de.needanapp.needafile.remote.FTP_TLS_NONE
 import de.needanapp.needafile.remote.PlainFtpRequiredException
 import de.needanapp.needafile.remote.RemoteConnections
 import de.needanapp.needafile.remote.RemoteServersStore
@@ -44,7 +45,7 @@ fun TrustPrompt(decision: NeedsTrustDecision, onTrusted: () -> Unit, onDismiss: 
     is PlainFtpRequiredException -> PlainFtpPrompt(decision, onTrusted, onDismiss)
 }
 
-/** The FTP server has no TLS: connect unencrypted? A yes is stored with the saved server, then [onTrusted] runs. */
+/** The FTP server has no TLS: connect unencrypted? A yes switches the saved server to plain FTP, then [onTrusted] runs. */
 @Composable
 private fun PlainFtpPrompt(error: PlainFtpRequiredException, onTrusted: () -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
@@ -53,7 +54,7 @@ private fun PlainFtpPrompt(error: PlainFtpRequiredException, onTrusted: () -> Un
         confirmLabel = stringResource(R.string.ftp_plain_confirm),
         onConfirm = {
             RemoteServersStore.getServer(context, error.serverId)?.let { server ->
-                RemoteServersStore.upsert(context, server.copy(allowPlain = true))
+                RemoteServersStore.upsert(context, server.copy(ftpTls = FTP_TLS_NONE))
                 RemoteConnections.invalidate(server.id)
             }
             onDismiss()

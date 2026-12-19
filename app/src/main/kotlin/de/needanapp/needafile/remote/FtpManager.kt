@@ -21,6 +21,7 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLException
 import javax.net.ssl.SSLSocket
 
 /** The server answered an FTP command with an error; [reply] is its answer, e.g. "550 Permission denied". */
@@ -30,9 +31,9 @@ class FtpReplyException(private val reply: String) : LocalizedException(R.string
 }
 
 /**
- * FTP client on Apache Commons Net for a single [RemoteServer] (see [RemoteFileSystem]). It always tries FTPS first,
- * explicit ("AUTH TLS") or implicit as set in [RemoteServer.ftpTls]. A server without TLS is only used unencrypted
- * once the user allowed it ([RemoteServer.allowPlain]); until then connecting throws [PlainFtpRequiredException].
+ * FTP client on Apache Commons Net for a single [RemoteServer] (see [RemoteFileSystem]). It uses FTPS, explicit
+ * ("AUTH TLS") or implicit, or plain FTP, as set in [RemoteServer.ftpTls]. When an FTPS server refuses TLS, connecting
+ * throws [PlainFtpRequiredException], so the user can switch the server to unencrypted.
  * Certificates Android doesn't trust need the user's confirmation, see [KnownCertificates].
  *
  * Browsing reuses one kept-open connection, transfers run on their own connection (FTP can't do both on one).
@@ -43,6 +44,7 @@ class FtpManager(private val server: RemoteServer, private val knownCertificates
     private val trust by lazy { knownCertificates.Trust(server.host, server.port) }
 
     private fun connect(): FTPClient {
+        if (server.ftpTls == FTP_TLS_NONE) return connectPlain()
         val implicit = server.ftpTls == FTP_TLS_IMPLICIT
         val context = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust.trustManager), null) }
         val ftps = SessionReusingFtpsClient(implicit, context)
@@ -52,13 +54,16 @@ class FtpManager(private val server: RemoteServer, private val knownCertificates
         try {
             ftps.connect(server.host, server.port)
         } catch (e: IOException) {
-            // a refused "AUTH TLS" (an error answer instead of 234) means the server has no TLS at all
-            val hasNoTls = !implicit && ftps.isConnected && FTPReply.isNegativePermanent(ftps.replyCode)
+            // a refused "AUTH TLS" (an error answer instead of 234, like 502, or 431 when no certificate is set up)
+            // means the server has no TLS to offer; 421 is a server closing the connection, e.g. when it's busy
+            val code = ftps.replyCode
+            val isRefused = FTPReply.isNegativePermanent(code) || (FTPReply.isNegativeTransient(code) && code != FTPReply.SERVICE_NOT_AVAILABLE)
+            val hasNoTls = !implicit && ftps.isConnected && isRefused
             disconnectQuietly(ftps)
             trust.rejectionOf(e)?.let { throw UntrustedCertificateException(it, e) }
-            if (!hasNoTls) throw e
-            if (!server.allowPlain) throw PlainFtpRequiredException(server.id, server.host, e)
-            return connectPlain()
+            if (hasNoTls) throw PlainFtpRequiredException(server.id, server.host, e)
+            if (e is SSLException) throw LocalizedException(R.string.ftp_tls_failed, server.host, e.message.orEmpty(), cause = e)
+            throw e
         }
 
         try {

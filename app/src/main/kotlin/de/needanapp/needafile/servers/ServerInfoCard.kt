@@ -1,20 +1,26 @@
 package de.needanapp.needafile.servers
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Label
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.LabelOff
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import de.needanapp.design.components.ActionTile
 import de.needanapp.design.components.CardAction
 import de.needanapp.design.components.CardMenu
 import de.needanapp.design.components.CardTileGroups
+import de.needanapp.design.components.ChoiceTile
 import de.needanapp.design.components.ConfirmDialog
 import de.needanapp.design.components.Detail
 import de.needanapp.design.components.FloatingItemCard
@@ -26,11 +32,13 @@ import de.needanapp.needafile.remote.SERVER_TYPE_FTP
 import de.needanapp.needafile.remote.SERVER_TYPE_SFTP
 import de.needanapp.needafile.remote.SERVER_TYPE_SMB
 import de.needanapp.needafile.remote.SERVER_TYPE_WEBDAV
+import de.needanapp.needafile.remote.ServerCategory
 
 /**
  * A saved connection as a card floating in place of the pill, the way the viewers show a file: its name, protocol and
- * address, the actions open, edit and delete (after asking), and below them what is set for it. Info again or back
- * runs [onClose]; it slides away while [visible] is false.
+ * address, the actions open, edit, category and delete (after asking), and below them what is set for it. Category
+ * shows the [categories] instead, to sort the server into one ([onChooseCategory] with its id, empty for none) or a new
+ * one ([onNewCategory]). Info again or back runs [onClose]; it slides away while [visible] is false.
  */
 @Composable
 fun ServerInfoCard(
@@ -40,9 +48,15 @@ fun ServerInfoCard(
     onDelete: () -> Unit,
     onClose: () -> Unit,
     visible: Boolean,
+    categories: List<ServerCategory>,
+    onChooseCategory: (String) -> Unit,
+    onNewCategory: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
+    var showsCategories by remember(server.id) { mutableStateOf(false) }
+    // it opens with the info again
+    LaunchedEffect(visible) { if (!visible) showsCategories = false }
     val actions = listOf(
         CardAction(Icons.Outlined.FolderOpen, stringResource(R.string.open_server)) {
             onClose()
@@ -52,9 +66,14 @@ fun ServerInfoCard(
             onClose()
             onEdit()
         },
+        CardAction(Icons.AutoMirrored.Outlined.Label, stringResource(R.string.server_category), isActive = showsCategories) {
+            showsCategories = !showsCategories
+        },
         CardAction(Icons.Outlined.Delete, stringResource(R.string.delete), isDestructive = true) { confirmDelete = true },
-        // shown already, so it closes the card
-        CardAction(Icons.Outlined.Info, stringResource(R.string.info_short), isActive = true, onClick = onClose),
+        // shown already, so it closes the card; from the categories it goes back to the info
+        CardAction(Icons.Outlined.Info, stringResource(R.string.info_short), isActive = !showsCategories) {
+            if (showsCategories) showsCategories = false else onClose()
+        },
     )
     val details = serverDetails(server).map { (label, value) -> Detail(stringResource(label), value) }
     FloatingItemCard(
@@ -66,9 +85,27 @@ fun ServerInfoCard(
         visible = visible,
         modifier = modifier,
         details = {
-            CardTileGroups {
-                label(stringResource(R.string.server_card_connection))
-                detailLines(details)
+            if (showsCategories) {
+                val known = categories.any { it.id == server.category }
+                CardTileGroups {
+                    label(stringResource(R.string.server_category))
+                    categories.forEach { category ->
+                        line({ m, shape ->
+                            ChoiceTile(category.name, category.id == server.category, { onChooseCategory(category.id) }, shape, m, Icons.AutoMirrored.Outlined.Label)
+                        })
+                    }
+                    line({ m, shape ->
+                        ChoiceTile(stringResource(R.string.server_category_none), !known, { onChooseCategory("") }, shape, m, Icons.Outlined.LabelOff)
+                    })
+                    line({ m, shape ->
+                        ActionTile(stringResource(R.string.server_category_new_more), onNewCategory, shape, m, Icons.Outlined.Add, inline = true, iconInCircle = false)
+                    })
+                }
+            } else {
+                CardTileGroups {
+                    label(stringResource(R.string.server_card_connection))
+                    detailLines(details)
+                }
             }
         },
     )

@@ -255,11 +255,12 @@
     <string name="server_encryption">Verschlüsselung</string>
     <string name="server_ftps_explicit">FTPS explizit</string>
     <string name="server_ftps_implicit">FTPS implizit</string>
-    <string name="server_allow_plain">Unverschlüsseltes FTP erlauben</string>
-    <string name="server_allow_plain_summary">Nur wenn der Server kein FTPS kann. Benutzername, Passwort und Dateien gehen dann lesbar übers Netz.</string>
+    <string name="server_ftp_plain">Unverschlüsselt</string>
+    <string name="server_ftp_plain_summary">Port %d · Benutzername, Passwort und Dateien gehen lesbar übers Netz</string>
     <string name="server_username_anonymous">Benutzername (leer = anonym)</string>
     <string name="ftp_error_reply">Antwort des Servers: %s</string>
-    <string name="ftp_no_tls_error">%s kann kein FTPS und unverschlüsselt ist für diesen Server nicht erlaubt</string>
+    <string name="ftp_no_tls_error">%s kann kein FTPS. Zum Verbinden unter „Verschlüsselung“ „Unverschlüsselt“ wählen.</string>
+    <string name="ftp_tls_failed">Keine verschlüsselte Verbindung zu %1$s: %2$s. Kann der Server kein FTPS, unter „Verschlüsselung“ „Unverschlüsselt“ wählen.</string>
     <string name="ftp_plain_title">Keine Verschlüsselung</string>
     <string name="ftp_plain_message">%s unterstützt kein FTPS. Unverschlüsselt verbinden? Benutzername, Passwort und Dateien gehen dann lesbar übers Netz. Die Entscheidung wird für diesen Server gemerkt und lässt sich in seinen Einstellungen ändern.</string>
     <string name="ftp_plain_confirm">Unverschlüsselt verbinden</string>
@@ -794,4 +795,35 @@
     <string name="dual_pack">Packen</string>
     <string name="dual_pane_summary">%1$s · %2$s</string>
     <string name="dual_marked_summary">%1$d von %2$d markiert · %3$s</string>
+    <!-- Server-Kategorien -->
+    <string name="server_category">Kategorie</string>
+    <string name="server_category_new">Neue Kategorie</string>
+    <string name="server_category_new_more">Neue Kategorie …</string>
+    <string name="server_category_name">Name</string>
+    <string name="server_category_create">Anlegen</string>
+    <string name="server_category_rename_title">Kategorie umbenennen</string>
+    <string name="server_category_rename">Umbenennen</string>
+    <string name="server_category_up">Nach oben</string>
+    <string name="server_category_down">Nach unten</string>
+    <string name="server_category_delete_title">Kategorie löschen</string>
+    <string name="server_category_delete_question">„%1$s“ löschen? Die Server darin bleiben erhalten und stehen dann unter „Ohne Kategorie“.</string>
+    <string name="server_category_delete_note">Löschen behält die Server – sie landen in „Ohne Kategorie“.</string>
+    <string name="server_category_taken">Diese Kategorie gibt es schon</string>
+    <string name="server_category_none">Ohne Kategorie</string>
+    <string name="server_category_empty">Noch keine Server. Einen Server lang drücken und auf dieses Band ziehen oder die Kategorie in seinen Infos wählen.</string>
+    <string name="server_category_drop_here">Hier ablegen</string>
+    <string name="server_category_moved">Nach „%1$s“ verschoben</string>
+    <string name="server_category_move_to">Nach „%1$s“ verschieben</string>
+    <string name="server_category_expand">Aufklappen</string>
+    <string name="server_category_collapse">Zuklappen</string>
+    <string name="server_category_options">Kategorie-Optionen</string>
+    <string name="server_drag_to_category">In eine andere Kategorie ziehen</string>
+    <plurals name="server_category_count">
+        <item quantity="one">%d Server</item>
+        <item quantity="other">%d Server</item>
+    </plurals>
+    <plurals name="server_category_summary">
+        <item quantity="one">Kategorie · %d Server</item>
+        <item quantity="other">Kategorie · %d Server</item>
+    </plurals>
 </resources>

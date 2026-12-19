@@ -102,12 +102,19 @@ import de.needanapp.needafile.pick.saveHere
 import de.needanapp.needafile.remote.RemoteConnections
 import de.needanapp.needafile.remote.RemoteServer
 import de.needanapp.needafile.remote.RemoteServersStore
+import de.needanapp.needafile.remote.ServerCategoriesStore
+import de.needanapp.needafile.remote.ServerCategory
+import de.needanapp.needafile.remote.UNSORTED_SERVERS
+import de.needanapp.needafile.servers.CategoryCard
+import de.needanapp.needafile.servers.CategoryDialog
+import de.needanapp.needafile.servers.CategoryDialogs
 import de.needanapp.needafile.servers.ServerEditor
 import de.needanapp.needafile.servers.ServerEditorRequest
 import de.needanapp.needafile.servers.ServerForm
 import de.needanapp.needafile.servers.ServerInfoCard
 import de.needanapp.needafile.servers.ServersPage
 import de.needanapp.needafile.servers.TrustPrompt
+import de.needanapp.needafile.servers.serverCreateBar
 import de.needanapp.needafile.settings.SettingsPage
 import de.needanapp.needafile.settings.SettingsSubPage
 import de.needanapp.needafile.settings.config
@@ -141,6 +148,11 @@ private val INFO_ACTIONS = listOf(FileAction.COPY, FileAction.CUT, FileAction.DE
 /** The connection the server card last showed, kept while it slides away. */
 private class LastServer {
     var server: RemoteServer? = null
+}
+
+/** The category the category card last showed, kept while it slides away. */
+private class LastCategory {
+    var category: ServerCategory? = null
 }
 
 /** The items the info card last showed, kept while it slides away. */
@@ -252,6 +264,11 @@ fun HomeScreen(activity: HomeActivity, model: FileBrowserModel, themeSettings: T
 
     fun saveServer(request: ServerEditorRequest, form: ServerForm) {
         val saved = form.build() ?: return
+        // added on the servers page, a server goes into the category open there
+        if (request.server == null && page == HomePage.SERVERS) {
+            val open = activity.config.openServerCategory
+            if (ServerCategoriesStore.getCategories(activity).any { it.id == open }) saved.category = open
+        }
         activity.hideKeyboard()
         RemoteServersStore.upsert(activity, saved)
         RemoteConnections.invalidate(saved.id)
@@ -396,7 +413,16 @@ fun HomeScreen(activity: HomeActivity, model: FileBrowserModel, themeSettings: T
     var serverInfo by remember { mutableStateOf<RemoteServer?>(null) }
     val lastServer = remember { LastServer() }
     serverInfo?.let { lastServer.server = it }
-    LaunchedEffect(page) { serverInfo = null }
+    // a category floats there too, its bar long-pressed; what is asked about categories
+    var categoryInfo by remember { mutableStateOf<ServerCategory?>(null) }
+    val lastCategory = remember { LastCategory() }
+    categoryInfo?.let { lastCategory.category = it }
+    var categoryDialog by remember { mutableStateOf<CategoryDialog?>(null) }
+    val serverCategories = remember(serversVersion) { ServerCategoriesStore.getCategories(activity) }
+    LaunchedEffect(page) {
+        serverInfo = null
+        categoryInfo = null
+    }
 
     fun deleteServer(server: RemoteServer) {
         VaultSessions.lockServer(activity, server.id)
@@ -543,7 +569,6 @@ fun HomeScreen(activity: HomeActivity, model: FileBrowserModel, themeSettings: T
                     modifier = Modifier.align(Alignment.BottomCenter),
                     hazeState = hazeState,
                     leadingAction = when {
-                        page == HomePage.SERVERS -> PillAction(Icons.Outlined.Add, stringResource(R.string.add_server)) { showServerDialog(null, openAfterwards = false) }
                         page == HomePage.VAULTS -> PillAction(Icons.Outlined.Add, stringResource(R.string.vault_create_title)) { createVault() }
                         else -> null
                     },
@@ -571,10 +596,12 @@ fun HomeScreen(activity: HomeActivity, model: FileBrowserModel, themeSettings: T
                             },
                         ),
                     ),
-                    visible = editor == null && page != HomePage.SETTINGS && !isSelectingFiles && infoItems == null && serverInfo == null && (pillScroll.isVisible || showsClipboard),
+                    visible = editor == null && page != HomePage.SETTINGS && !isSelectingFiles && infoItems == null && serverInfo == null && categoryInfo == null && (pillScroll.isVisible || showsClipboard),
                     // the plus turns the pill into the bar of what can be created here
                     leadingBar = if (isFiles && !model.isSelecting && !model.showsPlaces && !model.currentPath.isArchivePath()) {
                         createBar(model, show = { dialog = it }, onAddServer = { showServerDialog(null, openAfterwards = true) })
+                    } else if (page == HomePage.SERVERS) {
+                        serverCreateBar(onAddServer = { showServerDialog(null, openAfterwards = false) }, onNewCategory = { categoryDialog = CategoryDialog.New() })
                     } else {
                         null
                     },
@@ -605,6 +632,37 @@ fun HomeScreen(activity: HomeActivity, model: FileBrowserModel, themeSettings: T
                         onDelete = { deleteServer(server) },
                         onClose = { serverInfo = null },
                         visible = serverInfo != null && page == HomePage.SERVERS,
+                        categories = serverCategories,
+                        onChooseCategory = { categoryId ->
+                            RemoteServersStore.setCategory(activity, setOf(server.id), categoryId)
+                            // the category it went into opens, so it is seen there
+                            activity.config.openServerCategory = categoryId.ifEmpty { UNSORTED_SERVERS }
+                            serverInfo = null
+                            serversVersion++
+                        },
+                        onNewCategory = {
+                            serverInfo = null
+                            categoryDialog = CategoryDialog.New(assignServerId = server.id)
+                        },
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                }
+                lastCategory.category?.let { category ->
+                    val position = serverCategories.indexOfFirst { it.id == category.id }
+                    val servers = remember(serversVersion, category.id) { RemoteServersStore.getServers(activity).count { it.category == category.id } }
+                    CategoryCard(
+                        category = category,
+                        servers = servers,
+                        position = position,
+                        count = serverCategories.size,
+                        onRename = { categoryDialog = CategoryDialog.Rename(category) },
+                        onMove = { by ->
+                            ServerCategoriesStore.move(activity, category.id, by)
+                            serversVersion++
+                        },
+                        onDelete = { categoryDialog = CategoryDialog.Delete(category) },
+                        onClose = { categoryInfo = null },
+                        visible = categoryInfo != null && page == HomePage.SERVERS,
                         modifier = Modifier.align(Alignment.BottomCenter),
                     )
                 }
@@ -739,6 +797,12 @@ fun HomeScreen(activity: HomeActivity, model: FileBrowserModel, themeSettings: T
                         model.refreshServerNames()
                         serversVersion++
                     },
+                    onCategoryOptions = {
+                        serverInfo = null
+                        categoryInfo = it
+                    },
+                    onServersChanged = { serversVersion++ },
+                    shownServerId = serverInfo?.id,
                 )
 
                 HomePage.VAULTS -> VaultsPage(
@@ -765,6 +829,7 @@ fun HomeScreen(activity: HomeActivity, model: FileBrowserModel, themeSettings: T
         onAddServer = { showServerDialog(null, openAfterwards = true) },
     )
     PickDialogHost(pickDialog, model.currentPath, onDismiss = { pickDialog = null }, show = { pickDialog = it })
+    CategoryDialogs(categoryDialog, onDismiss = { categoryDialog = null }, onChanged = { serversVersion++ })
     model.trustPrompt?.let { decision ->
         TrustPrompt(decision, onTrusted = { model.refresh() }, onDismiss = { model.trustPrompt = null })
     }

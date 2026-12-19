@@ -8,7 +8,7 @@ needafile ist ein Dateimanager für Android 12 und neuer – für die Dateien au
 • Prüfsummen (MD5, SHA-1, SHA-256, SHA-512) mit Vergleich gegen die Zwischenablage
 
 <b>Netzwerk</b>
-• SFTP (mit Prüfung des Server-Schlüssels), SMB, WebDAV und FTPS; unverschlüsseltes FTP nur nach Rückfrage pro Server
+• SFTP (mit Prüfung des Server-Schlüssels), SMB, WebDAV und FTPS; unverschlüsseltes FTP nur, wenn es für den Server gewählt ist
 • Selbst signierte Zertifikate erst nach Bestätigung des Fingerabdrucks, Warnung bei Änderung
 • Passwörter verschlüsselt im Android Keystore
 • Findet Server im Netzwerk (Bonjour/mDNS, WS-Discovery)

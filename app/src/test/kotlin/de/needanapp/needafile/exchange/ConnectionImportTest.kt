@@ -58,7 +58,6 @@ class ConnectionImportTest {
         assertEquals(defaults.share, password.share)
         assertEquals(defaults.url, password.url)
         assertEquals(defaults.ftpTls, password.ftpTls)
-        assertEquals(defaults.allowPlain, password.allowPlain)
 
         val ids = result.added.map { it.id } + saved.map { it.id }
         assertEquals(ids.size, ids.toSet().size)

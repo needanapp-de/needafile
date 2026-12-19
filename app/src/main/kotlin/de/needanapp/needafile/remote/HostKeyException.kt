@@ -24,8 +24,8 @@ class UntrustedCertificateException(val rejection: KnownCertificates.Rejection, 
 ), NeedsTrustDecision
 
 /**
- * The FTP server has no TLS; it is only used unencrypted once the user agreed, which is remembered for the server
- * [serverId] (and can be changed in its settings).
+ * The FTP server has no TLS; it is only used unencrypted once the user agreed, which switches the server [serverId] to
+ * unencrypted FTP (and can be changed in its settings).
  */
 class PlainFtpRequiredException(val serverId: String, val host: String, cause: Throwable?) :
     LocalizedException(R.string.ftp_no_tls_error, host, cause = cause), NeedsTrustDecision

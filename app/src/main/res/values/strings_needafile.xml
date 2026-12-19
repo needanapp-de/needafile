@@ -257,11 +257,12 @@
     <string name="server_encryption">Encryption</string>
     <string name="server_ftps_explicit">FTPS explicit</string>
     <string name="server_ftps_implicit">FTPS implicit</string>
-    <string name="server_allow_plain">Allow unencrypted FTP</string>
-    <string name="server_allow_plain_summary">Only used when the server has no FTPS. Username, password and files then travel readable over the network.</string>
+    <string name="server_ftp_plain">Unencrypted</string>
+    <string name="server_ftp_plain_summary">Port %d · username, password and files travel readable over the network</string>
     <string name="server_username_anonymous">Username (empty = anonymous)</string>
     <string name="ftp_error_reply">The server answered: %s</string>
-    <string name="ftp_no_tls_error">%s has no FTPS and unencrypted connections aren\'t allowed for it</string>
+    <string name="ftp_no_tls_error">%s has no FTPS. Choose “Unencrypted” under Encryption to connect.</string>
+    <string name="ftp_tls_failed">No encrypted connection to %1$s: %2$s. If the server has no FTPS, choose “Unencrypted” under Encryption.</string>
     <string name="ftp_plain_title">No encryption</string>
     <string name="ftp_plain_message">%s doesn\'t support FTPS. Connect unencrypted? Username, password and files then travel readable over the network. The decision is remembered for this server and can be changed in its settings.</string>
     <string name="ftp_plain_confirm">Connect unencrypted</string>
@@ -796,4 +797,35 @@
     <string name="dual_pack">Pack</string>
     <string name="dual_pane_summary">%1$s · %2$s</string>
     <string name="dual_marked_summary">%1$d of %2$d marked · %3$s</string>
+    <!-- Server categories -->
+    <string name="server_category">Category</string>
+    <string name="server_category_new">New category</string>
+    <string name="server_category_new_more">New category…</string>
+    <string name="server_category_name">Name</string>
+    <string name="server_category_create">Create</string>
+    <string name="server_category_rename_title">Rename category</string>
+    <string name="server_category_rename">Rename</string>
+    <string name="server_category_up">Move up</string>
+    <string name="server_category_down">Move down</string>
+    <string name="server_category_delete_title">Delete category</string>
+    <string name="server_category_delete_question">Delete “%1$s”? Its servers are kept and are then listed under “No category”.</string>
+    <string name="server_category_delete_note">Deleting keeps the servers; they move to “No category”.</string>
+    <string name="server_category_taken">There is a category with this name already</string>
+    <string name="server_category_none">No category</string>
+    <string name="server_category_empty">No servers here yet. Long-press a server and drag it onto this bar, or choose the category in its info.</string>
+    <string name="server_category_drop_here">Drop here</string>
+    <string name="server_category_moved">Moved to “%1$s”</string>
+    <string name="server_category_move_to">Move to “%1$s”</string>
+    <string name="server_category_expand">Expand</string>
+    <string name="server_category_collapse">Collapse</string>
+    <string name="server_category_options">Category options</string>
+    <string name="server_drag_to_category">Move to another category</string>
+    <plurals name="server_category_count">
+        <item quantity="one">%d server</item>
+        <item quantity="other">%d servers</item>
+    </plurals>
+    <plurals name="server_category_summary">
+        <item quantity="one">Category · %d server</item>
+        <item quantity="other">Category · %d servers</item>
+    </plurals>
 </resources>

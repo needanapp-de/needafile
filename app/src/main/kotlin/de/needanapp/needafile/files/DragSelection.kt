@@ -197,7 +197,7 @@ internal fun LazyGridState.keyAt(position: Offset, startPadding: Int): Any? {
 }
 
 /** Where scrolling along starts: a little before the parts covered at [top] and [bottom], full speed [zone] further. */
-private class ScrollEdges(val top: Float, val bottom: Float, val zone: Float, val maxSpeed: Float) {
+internal class ScrollEdges(val top: Float, val bottom: Float, val zone: Float, val maxSpeed: Float) {
     fun speedAt(y: Float, height: Int): Float {
         val upFrom = top + zone / 3
         val downFrom = height - bottom - zone / 3
@@ -212,6 +212,6 @@ private class ScrollEdges(val top: Float, val bottom: Float, val zone: Float, va
 /** How many touch slops the finger goes after a long press before it counts as dragging on. */
 private const val MOVE_SLOPS = 2
 
-private val EDGE_ZONE = 72.dp
-private val MAX_SCROLL_SPEED = 1200.dp
-private const val NANOS_PER_SECOND = 1_000_000_000f
+internal val EDGE_ZONE = 72.dp
+internal val MAX_SCROLL_SPEED = 1200.dp
+internal const val NANOS_PER_SECOND = 1_000_000_000f

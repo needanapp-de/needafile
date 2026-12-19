@@ -8,7 +8,7 @@ needafile is a file manager for Android 12 and newer – for the files on your p
 • Checksums (MD5, SHA-1, SHA-256, SHA-512) with comparison against the clipboard
 
 <b>Network</b>
-• SFTP (server key is checked), SMB, WebDAV and FTPS; unencrypted FTP only after asking, per server
+• SFTP (server key is checked), SMB, WebDAV and FTPS; unencrypted FTP only when chosen for the server
 • Self-signed certificates only after confirming their fingerprint, with a warning when they change
 • Passwords are kept encrypted in the Android Keystore
 • Finds servers in the network (Bonjour/mDNS, WS-Discovery)
