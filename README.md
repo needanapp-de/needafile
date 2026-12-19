@@ -117,7 +117,7 @@ needafile is free software (GPL-3.0). The app only needs network access for the 
   WS-Discovery
 - Back up and restore settings: appearance, settings and servers (with passwords, confirmed keys and certificates)
   in a password-encrypted file (Argon2id, AES-256-GCM); on import you choose which parts are replaced
-- Tabs for several places; copying and moving in the background with progress and cancel, on the device as well as
+- Tabs for several places, changed by swiping over the files; copying and moving in the background with progress and cancel, on the device as well as
   between device and server; server transfers can be paused, after a connection breaks the app waits up to an hour
   and continues where it stopped
 - Packing and extracting: ZIP (compression level, AES-128/256, split into parts), 7z (compression level, solid

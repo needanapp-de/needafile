@@ -110,7 +110,7 @@
     <string name="use_24_hour_time_format">24-Stunden-Uhr</string>
     <string name="enable_root_access">Root-Zugriff</string>
     <string name="press_back_twice">Zum Schließen zweimal Zurück drücken</string>
-    <string name="swipe_pages">Seiten durch Wischen wechseln</string>
+    <string name="swipe_pages">Wischen über die Dateien wechselt den Tab, über die Pille die Seite</string>
 
     <!-- Startordner -->
     <string name="set_as_home_folder">Zum Startordner machen</string>

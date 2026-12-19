@@ -1,0 +1,1 @@
+Swiping left or right over the files now changes the tab, like a tap on its chip; the places come before the first tab. Swiping over the pill changes the pages Files, Servers and Vaults, tapping works as before. The “Swipe” setting turns both off.

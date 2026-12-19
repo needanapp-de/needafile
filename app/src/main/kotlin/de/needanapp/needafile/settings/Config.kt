@@ -164,7 +164,7 @@ class Config(private val context: Context) {
     /** The introduction after installing was gone through or skipped. */
     var onboardingDone by flag(SettingKeys.ONBOARDING_DONE, false)
 
-    /** A swipe to the side changes the page of the pill, as a tap on it does. */
+    /** A swipe to the side over the files changes their tab, one over the pill its page, as taps on them do. */
     var swipePages by flag(SettingKeys.SWIPE_PAGES, true)
 
     var skipDeleteConfirmation by flag(SettingKeys.DELETE_WITHOUT_ASKING, false)

@@ -422,7 +422,7 @@
     <string name="settings_more">More settings</string>
     <!-- short titles of the switch tiles in the settings -->
     <string name="tile_press_back_twice">Back twice</string>
-    <string name="tile_swipe_pages">Swipe pages</string>
+    <string name="tile_swipe_pages">Swipe</string>
     <string name="tile_auto_gallery">Photo gallery</string>
     <string name="tile_protect_app">App lock</string>
     <string name="delete_without_asking">Delete without asking</string>

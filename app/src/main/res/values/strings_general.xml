@@ -110,7 +110,7 @@
     <string name="use_24_hour_time_format">24-hour clock</string>
     <string name="enable_root_access">Root access</string>
     <string name="press_back_twice">Press back twice to close the app</string>
-    <string name="swipe_pages">Swipe between pages</string>
+    <string name="swipe_pages">Swipe over the files to change the tab, over the pill to change the page</string>
 
     <!-- the home folder -->
     <string name="set_as_home_folder">Make home folder</string>

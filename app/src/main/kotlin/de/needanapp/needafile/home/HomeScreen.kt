@@ -3,7 +3,6 @@ package de.needanapp.needafile.home
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -30,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -172,8 +172,8 @@ fun HomeScreen(activity: HomeActivity, model: FileBrowserModel, themeSettings: T
     // read again when the settings close, where it is switched
     val swipePages = remember(inSettings) { activity.config.swipePages }
     val layout = remember(inSettings) { BrowserLayout.of(activity.config.browserLayout) }
-    // a sideways swipe that doesn't change the page mustn't end as a tap on the entry under the finger
-    val swallowedSwipe = rememberDraggableState { }
+    // a sideways swipe over the files changes their tab; elsewhere it mustn't end as a tap on the entry under the finger
+    val tabSwipe = rememberTabSwipe(model)
     var dialog by remember { mutableStateOf<FileDialog?>(null) }
     // a long-pressed tab shows its whole path over the screen
     var tabPath by remember { mutableStateOf<TabPathRequest?>(null) }
@@ -451,8 +451,12 @@ fun HomeScreen(activity: HomeActivity, model: FileBrowserModel, themeSettings: T
         if (dialog is FileDialog.Info) dialog = null
     }
 
-    // a swipe changes the page unless selecting, searching or picking for another app keeps the files in view
-    val canSwipe = swipePages && pick == null && !model.isSelecting && !search.isActive
+    // a swipe over the files changes the tab unless selecting, searching, renaming or picking for another app keeps the
+    // folder in view; two panes have one tab between them, so it stays there too
+    SideEffect {
+        tabSwipe.enabled = swipePages && isFiles && editor == null && pick == null && !model.isSelecting && !search.isActive &&
+            model.searchResults == null && model.renaming == null && (layout != BrowserLayout.DUAL || model.showsPlaces)
+    }
 
     // two panes side by side on a low screen need its whole height: the header makes way, the panes show where they are
     val configuration = LocalConfiguration.current
@@ -560,6 +564,7 @@ fun HomeScreen(activity: HomeActivity, model: FileBrowserModel, themeSettings: T
                     items = pages,
                     // where a swipe or a tap is heading; the settings hide the pill and lead back to its page
                     selectedIndex = pagerState.targetPage,
+                    swipeToSelect = swipePages,
                     onSelect = {
                         showPage(HomePage.entries[it])
                         search.close()
@@ -710,8 +715,13 @@ fun HomeScreen(activity: HomeActivity, model: FileBrowserModel, themeSettings: T
             )
         } else HorizontalPager(
             state = pagerState,
-            modifier = Modifier.fillMaxSize().draggable(swallowedSwipe, Orientation.Horizontal, enabled = !canSwipe),
-            userScrollEnabled = canSwipe,
+            modifier = with(tabSwipe) {
+                Modifier.fillMaxSize()
+                    .draggable(draggable, Orientation.Horizontal, onDragStopped = { velocity -> settle(velocity) })
+                    .followSwipe()
+            },
+            // the pages change in the pill, by a tap or a swipe over it
+            userScrollEnabled = false,
             key = { it },
         ) { pageIndex ->
             when (HomePage.entries[pageIndex]) {

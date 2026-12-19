@@ -1,0 +1,1 @@
+Wischen nach links oder rechts über die Dateien wechselt jetzt den Tab, wie ein Tipp auf seinen Chip; vor dem ersten Tab liegen die Orte. Die Seiten Dateien, Server und Tresore wechselt Wischen über die Pille, Tippen geht weiter wie bisher. Die Einstellung „Wischen“ schaltet beides ab.

@@ -420,7 +420,7 @@
     <string name="settings_more">Weitere Einstellungen</string>
     <!-- short titles of the switch tiles in the settings -->
     <string name="tile_press_back_twice">Zweimal Zurück</string>
-    <string name="tile_swipe_pages">Seiten wischen</string>
+    <string name="tile_swipe_pages">Wischen</string>
     <string name="tile_auto_gallery">Foto-Galerie</string>
     <string name="tile_protect_app">App-Sperre</string>
     <string name="delete_without_asking">Ohne Rückfrage löschen</string>
