@@ -37,7 +37,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -146,6 +145,8 @@ import de.needanapp.design.components.SignalLinearProgressIndicator
 import de.needanapp.design.components.SteadyDeleteInput
 import de.needanapp.design.components.SurfaceProgress
 import de.needanapp.design.components.TabChip
+import de.needanapp.design.components.TabChipRow
+import de.needanapp.design.components.TabChipRowState
 import de.needanapp.design.components.designCard
 import de.needanapp.design.theme.LocalDesignColors
 import de.needanapp.design.theme.LocalDesignShapes
@@ -191,7 +192,6 @@ fun FileBrowserPage(
     extraBottomSpace: Dp,
     onItemClick: (FileEntry) -> Unit,
     onItemLongClick: (FileEntry) -> Unit,
-    onShowTabPath: (Int, Rect) -> Unit,
     cardMenu: (@Composable () -> CardMenu)? = null,
     validateName: (FileEntry, String) -> String? = { _, _ -> null },
     onRename: (FileEntry, String) -> Unit = { _, _ -> },
@@ -275,7 +275,6 @@ fun FileBrowserPage(
                             .dragSelection(drag, model, order, gridState, { gridState.keyAt(it, sidePx) }, top, coveredBelow)
                             .nestedScroll(nestedScrollConnection),
                     ) {
-                        item(span = { GridItemSpan(maxLineSpan) }) { TabsRow(model, onShowTabPath, Modifier.padding(bottom = 8.dp)) }
                         model.lockedVault?.let { location ->
                             item(span = { GridItemSpan(maxLineSpan) }) { LockedVaultBanner(onUnlock = { model.requestVaultUnlock(location) }) }
                         }
@@ -359,7 +358,6 @@ fun FileBrowserPage(
                             .nestedScroll(nestedScrollConnection),
                     ) {
                         if (!isSearching) {
-                            item(key = "tabs") { TabsRow(model, onShowTabPath, Modifier.padding(bottom = 4.dp)) }
                             model.lockedVault?.let { location ->
                                 item(key = "vault_banner") { LockedVaultBanner(onUnlock = { model.requestVaultUnlock(location) }) }
                             }
@@ -532,18 +530,22 @@ internal fun LockedVaultBanner(onUnlock: () -> Unit) {
 // region tabs and path
 
 /**
- * The places chip, then the open tabs as chips, each with the symbol of its place. A tap shows a tab; a tap on the
- * shown one, or a long press on any, its whole path ([onShowTabPath] with the tab and where its chip lies on the screen).
+ * The places chip, then the open tabs as chips, each with the symbol of its place; a band marks the shown one and slides
+ * over to the next. A tap on another chip asks [onSelect] for it (-1 the places, else the tab's index); a tap on the
+ * shown one, or a long press on any tab, its whole path ([onShowTabPath] with the tab and where its chip lies on the
+ * screen).
  */
 @Composable
-internal fun TabsRow(model: FileBrowserModel, onShowTabPath: (Int, Rect) -> Unit, modifier: Modifier = Modifier) {
-    LazyRow(
-        modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+internal fun TabsRow(
+    model: FileBrowserModel,
+    state: TabChipRowState,
+    onSelect: (Int) -> Unit,
+    onShowTabPath: (Int, Rect) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    TabChipRow(selected = if (model.showsPlaces) 0 else model.activeTab + 1, modifier = modifier, state = state) {
         item(key = "places") {
-            TabChip(stringResource(R.string.places), model.showsPlaces, { model.showPlaces() }, icon = Icons.Outlined.Home)
+            TabChip(stringResource(R.string.places), model.showsPlaces, { if (!model.showsPlaces) onSelect(-1) }, icon = Icons.Outlined.Home)
         }
         itemsIndexed(model.tabs.toList()) { index, tabPath ->
             val place = remember { ChipPlace() }
@@ -552,13 +554,7 @@ internal fun TabsRow(model: FileBrowserModel, onShowTabPath: (Int, Rect) -> Unit
             TabChip(
                 label = model.breadcrumbs(tabPath).last().first,
                 selected = isShown,
-                onClick = {
-                    when {
-                        isShown -> showPath()
-                        index == model.activeTab -> model.leavePlaces()
-                        else -> model.switchTab(index)
-                    }
-                },
+                onClick = { if (isShown) showPath() else onSelect(index) },
                 modifier = Modifier.onGloballyPositioned { place.coordinates = it },
                 icon = locationIcon(model.locationKind(tabPath)),
                 onLongClick = { showPath() },

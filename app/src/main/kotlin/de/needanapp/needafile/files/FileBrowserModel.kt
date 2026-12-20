@@ -1,6 +1,7 @@
 package de.needanapp.needafile.files
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -20,6 +21,7 @@ import de.needanapp.needafile.core.FileEntry
 import de.needanapp.needafile.core.Sorting
 import de.needanapp.needafile.core.ViewType
 import de.needanapp.needafile.core.entryOrder
+import de.needanapp.needafile.core.needsRoot
 import de.needanapp.needafile.core.removableStorage
 import de.needanapp.needafile.core.showError
 import de.needanapp.needafile.core.toast
@@ -49,6 +51,7 @@ import de.needanapp.needafile.vault.getVaultLocation
 import de.needanapp.needafile.vault.isVaultPath
 import de.needanapp.needafile.vault.vaultRootPath
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -212,6 +215,9 @@ class FileBrowserModel : ViewModel() {
     private var serverNames = emptyMap<String, String>()
     private val scrollPositions = HashMap<String, Pair<Int, Int>>()
     private var loadGeneration = 0
+
+    // folders listed ahead of being opened, see listNeighbourTabs
+    private val ahead = HashMap<String, ListedAhead>()
     private var searchGeneration = 0
 
     /** Mime types another app wants to pick, `""` = everything. */
@@ -354,7 +360,11 @@ class FileBrowserModel : ViewModel() {
         if (isPicking) open(path) else addTab(path)
     }
 
-    fun refresh() = load()
+    fun refresh() {
+        // read anew, not what was listed ahead
+        ahead.clear()
+        load()
+    }
 
     /** Counts requests to bring the files page to the front, e.g. a folder opened from another screen. */
     var filesPageRequests by mutableIntStateOf(0)
@@ -398,18 +408,16 @@ class FileBrowserModel : ViewModel() {
         waitsForAnswer = false
         isRestrictedFolder = false
         val generation = ++loadGeneration
-        FileLoader(activity).load(
+        list(
             path = path,
-            showHidden = config.showHidden,
-            wantedMimeTypes = wantedMimeTypes,
-            withChildCounts = (storedView.type == ViewType.LIST || storedView.type == ViewType.DETAILS) && !path.isVirtualPath(),
+            withChildCounts = withChildCounts(path, storedView.type),
             onLoaded = { loaded ->
                 if (generation == loadGeneration) {
                     sorting = config.getFolderSorting(path)
                     // view and entries change together, so the new folder doesn't flash up in the old view
                     isAutoGallery = !storedView.isCustom && config.autoGallery && !path.isVirtualPath() && isMediaFolder(loaded)
                     view = if (isAutoGallery) storedView.copy(type = ViewType.GALLERY, zoom = config.generalZoom(ViewType.GALLERY)) else storedView
-                    if (checkForVault(path, loaded)) return@load
+                    if (checkForVault(path, loaded)) return@list
                     items = loaded.sortedWith(entryOrder(sorting))
                     itemsPath = path
                     isLoading = false
@@ -443,6 +451,73 @@ class FileBrowserModel : ViewModel() {
                         loadError = activity.describeError(error)
                     }
                 }
+            },
+        )
+    }
+
+    private fun withChildCounts(path: String, type: Int) = (type == ViewType.LIST || type == ViewType.DETAILS) && !path.isVirtualPath()
+
+    /** Lists [path] like [FileLoader.load]; what was listed ahead a moment ago is taken instead of reading again. */
+    private fun list(
+        path: String,
+        withChildCounts: Boolean,
+        onLoaded: (List<FileEntry>) -> Unit,
+        onChildCounts: (Map<String, Int>) -> Unit,
+        onError: (Throwable) -> Unit,
+    ) {
+        val activity = activity ?: return
+        val showHidden = activity.config.showHidden
+        val listed = ahead.remove(path)?.takeIf {
+            it.showHidden == showHidden && it.withChildCounts == withChildCounts && it.mimeTypes == wantedMimeTypes &&
+                SystemClock.elapsedRealtime() - it.time < AHEAD_FRESH_MS
+        }
+        if (listed != null) {
+            listed.hand(onLoaded, onChildCounts, onError)
+        } else {
+            FileLoader(activity).load(path, showHidden, wantedMimeTypes, withChildCounts, onLoaded, onChildCounts, onError)
+        }
+    }
+
+    /**
+     * Lists the tabs beside the shown one ahead, e.g. as a swipe starts, so their files are there once it ends. Only
+     * folders on the phone: servers and archives aren't asked before they are opened, root isn't asked at all.
+     */
+    fun listNeighbourTabs() {
+        val position = if (showsPlaces) -1 else activeTab
+        listOfNotNull(tabs.getOrNull(position - 1), tabs.getOrNull(position + 1)).forEach(::listAhead)
+    }
+
+    /** Lists the folder of the tab at [index] ahead, see [listNeighbourTabs]. */
+    fun listTabAhead(index: Int) {
+        tabs.getOrNull(index)?.let(::listAhead)
+    }
+
+    /**
+     * Waits for the folder of the tab at [index] listed ahead, its entries' counts included, so it opens in one go;
+     * returns right away when nothing is listed ahead for it.
+     */
+    suspend fun awaitTabAhead(index: Int) {
+        tabs.getOrNull(index)?.let { ahead[it] }?.done?.await()
+    }
+
+    private fun listAhead(path: String) {
+        val activity = activity ?: return
+        val config = activity.config
+        if (path.isVirtualPath() || path == currentPath || (config.enableRootAccess && activity.needsRoot(path))) return
+        val now = SystemClock.elapsedRealtime()
+        val withChildCounts = withChildCounts(path, config.folderView(path).type)
+        val known = ahead[path]
+        if (known != null && known.showHidden == config.showHidden && known.withChildCounts == withChildCounts && now - known.time < AHEAD_FRESH_MS) return
+        val listing = ListedAhead(config.showHidden, withChildCounts, wantedMimeTypes, now)
+        ahead[path] = listing
+        FileLoader(activity).load(
+            path, config.showHidden, wantedMimeTypes, withChildCounts,
+            onLoaded = listing::loaded,
+            onChildCounts = listing::counted,
+            onError = { error ->
+                // read again when opened, unless it is already waited for
+                if (ahead[path] === listing) ahead.remove(path)
+                listing.failed(error)
             },
         )
     }
@@ -947,3 +1022,48 @@ data class ArchiveUnlockRequest(val location: String, val isWrong: Boolean)
 
 /** The vault at [location] needs its password; [target] (a folder in it) opens once it is unlocked. */
 data class VaultUnlockRequest(val location: String, val target: String)
+
+/**
+ * A folder listed ahead of being opened: what came so far, handed on to the load that takes it, with what comes later.
+ * Every call comes on the main thread.
+ */
+private class ListedAhead(val showHidden: Boolean, val withChildCounts: Boolean, val mimeTypes: List<String>, val time: Long) {
+    /** Complete once the entries are there, with their counts when they are asked for, or the listing failed. */
+    val done = CompletableDeferred<Unit>()
+    private var entries: List<FileEntry>? = null
+    private var counts: Map<String, Int>? = null
+    private var error: Throwable? = null
+    private var onLoaded: ((List<FileEntry>) -> Unit)? = null
+    private var onChildCounts: ((Map<String, Int>) -> Unit)? = null
+    private var onError: ((Throwable) -> Unit)? = null
+
+    fun loaded(list: List<FileEntry>) {
+        entries = list
+        onLoaded?.invoke(list)
+        if (!withChildCounts) done.complete(Unit)
+    }
+
+    fun counted(map: Map<String, Int>) {
+        counts = map
+        onChildCounts?.invoke(map)
+        done.complete(Unit)
+    }
+
+    fun failed(cause: Throwable) {
+        error = cause
+        onError?.invoke(cause)
+        done.complete(Unit)
+    }
+
+    fun hand(onLoaded: (List<FileEntry>) -> Unit, onChildCounts: (Map<String, Int>) -> Unit, onError: (Throwable) -> Unit) {
+        this.onLoaded = onLoaded
+        this.onChildCounts = onChildCounts
+        this.onError = onError
+        entries?.let(onLoaded)
+        counts?.let(onChildCounts)
+        error?.let(onError)
+    }
+}
+
+// how long a folder listed ahead counts as fresh
+private const val AHEAD_FRESH_MS = 2_000L

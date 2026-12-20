@@ -1,0 +1,1 @@
+Swiping between tabs is now smooth: the tab bar stays in place at the top, only its mark moves to the new tab, the title slides over, and the files move out in the swipe direction while the new tab comes in right beside them, already loaded. A tap on a tab slides the same way. A tap on the header no longer reaches the files beneath it.

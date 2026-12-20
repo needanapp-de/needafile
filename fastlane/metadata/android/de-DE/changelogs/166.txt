@@ -1,0 +1,1 @@
+Wischen zwischen den Tabs läuft jetzt ruhig: Die Tableiste bleibt oben stehen, nur die Markierung wandert zum neuen Tab, der Titel gleitet über, und die Dateien schieben sich in Wischrichtung hinaus, während der neue Tab direkt daneben hereinkommt – schon fertig geladen. Ein Tipp auf einen Tab gleitet genauso. Ein Tipp auf die Kopfzeile landet nicht mehr bei den Dateien darunter.

@@ -51,7 +51,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -94,7 +93,6 @@ fun OutlinePage(
     onItemClick: (FileEntry) -> Unit,
     onItemLongClick: (FileEntry) -> Unit,
     onShowInfo: (FileEntry) -> Unit,
-    onShowTabPath: (Int, Rect) -> Unit,
 ) {
     val activity = LocalActivity.current as? BaseActivity ?: return
     val path = model.currentPath
@@ -145,7 +143,6 @@ fun OutlinePage(
                     contentPadding = listPadding,
                     modifier = Modifier.fillMaxSize().nestedScroll(nestedScrollConnection),
                 ) {
-                    item(key = "tabs") { TabsRow(model, onShowTabPath, Modifier.padding(bottom = 4.dp)) }
                     model.lockedVault?.let { location ->
                         item(key = "vault_banner") { LockedVaultBanner(onUnlock = { model.requestVaultUnlock(location) }) }
                     }

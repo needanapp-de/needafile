@@ -59,6 +59,7 @@ import de.needanapp.design.components.PillMenu
 import de.needanapp.design.components.SelectionCard
 import de.needanapp.design.components.rememberPillScrollBehavior
 import de.needanapp.design.components.rememberSearchState
+import de.needanapp.design.components.rememberTabChipRowState
 import de.needanapp.design.theme.ThemeSettings
 import de.needanapp.needafile.R
 import de.needanapp.needafile.archive.ArchivePasswordPrompt
@@ -86,6 +87,7 @@ import de.needanapp.needafile.files.SearchFilterRows
 import de.needanapp.needafile.files.TabPathOverlay
 import de.needanapp.needafile.files.TabPathRequest
 import de.needanapp.needafile.files.TablePage
+import de.needanapp.needafile.files.TabsRow
 import de.needanapp.needafile.files.createBar
 import de.needanapp.needafile.files.isVirtualPath
 import de.needanapp.needafile.files.placeSubtitle
@@ -174,6 +176,7 @@ fun HomeScreen(activity: HomeActivity, model: FileBrowserModel, themeSettings: T
     val layout = remember(inSettings) { BrowserLayout.of(activity.config.browserLayout) }
     // a sideways swipe over the files changes their tab; elsewhere it mustn't end as a tap on the entry under the finger
     val tabSwipe = rememberTabSwipe(model)
+    val tabRow = rememberTabChipRowState()
     var dialog by remember { mutableStateOf<FileDialog?>(null) }
     // a long-pressed tab shows its whole path over the screen
     var tabPath by remember { mutableStateOf<TabPathRequest?>(null) }
@@ -466,6 +469,8 @@ fun HomeScreen(activity: HomeActivity, model: FileBrowserModel, themeSettings: T
 
     AppScaffold(
         title = title,
+        // a new tab's title slides in from the side the tab lies on
+        titlePosition = if (isFiles && editor == null && !model.isSelecting) (if (model.showsPlaces) -1 else model.activeTab) else null,
         headerVisible = !dualWithoutHeader,
         // below the folder's name its place, e.g. the storage and its free space
         subtitle = when {
@@ -517,6 +522,19 @@ fun HomeScreen(activity: HomeActivity, model: FileBrowserModel, themeSettings: T
                         model.searchFilter = it
                         activity.hideKeyboard()
                     }
+                }
+            }
+
+            // the tabs stay in place above the files, only their mark moves on
+            editor == null && isFiles && model.searchResults == null && (model.showsPlaces || pick != null || layout != BrowserLayout.DUAL) -> {
+                {
+                    TabsRow(
+                        model = model,
+                        state = tabRow,
+                        onSelect = tabSwipe::go,
+                        onShowTabPath = { index, chip -> tabPath = TabPathRequest(index, chip) },
+                        modifier = Modifier.padding(bottom = 4.dp),
+                    )
                 }
             }
 
@@ -717,7 +735,7 @@ fun HomeScreen(activity: HomeActivity, model: FileBrowserModel, themeSettings: T
             state = pagerState,
             modifier = with(tabSwipe) {
                 Modifier.fillMaxSize()
-                    .draggable(draggable, Orientation.Horizontal, onDragStopped = { velocity -> settle(velocity) })
+                    .draggable(draggable, Orientation.Horizontal, onDragStarted = { prepare() }, onDragStopped = { velocity -> settle(velocity) })
                     .followSwipe()
             },
             // the pages change in the pill, by a tap or a swipe over it
@@ -732,7 +750,6 @@ fun HomeScreen(activity: HomeActivity, model: FileBrowserModel, themeSettings: T
                         nestedScrollConnection = pillScroll.nestedScrollConnection,
                         extraBottomSpace = if (showsClipboard && !pasteBarHidden) PASTE_BAR_SPACE.dp else 0.dp,
                         serversVersion = serversVersion,
-                        onShowTabPath = { index, chip -> tabPath = TabPathRequest(index, chip) },
                         onAddServer = { showServerDialog(null, openAfterwards = true) },
                         onAddVault = { createVault() },
                     )
@@ -747,7 +764,6 @@ fun HomeScreen(activity: HomeActivity, model: FileBrowserModel, themeSettings: T
                         onItemClick = ::onItemClick,
                         onItemLongClick = ::onItemLongClick,
                         onShowInfo = { dialog = FileDialog.Info(listOf(it)) },
-                        onShowTabPath = { index, chip -> tabPath = TabPathRequest(index, chip) },
                     )
                 } else if (pick == null && model.searchResults == null && layout == BrowserLayout.DUAL) {
                     DualPanePage(
@@ -770,7 +786,6 @@ fun HomeScreen(activity: HomeActivity, model: FileBrowserModel, themeSettings: T
                         extraBottomSpace = (if (showsClipboard) PASTE_BAR_SPACE.dp else 0.dp) + selectionCardSpace,
                         onItemClick = ::onItemClick,
                         onItemLongClick = ::onItemLongClick,
-                        onShowTabPath = { index, chip -> tabPath = TabPathRequest(index, chip) },
                     )
                 } else FileBrowserPage(
                     model = model,
@@ -779,7 +794,6 @@ fun HomeScreen(activity: HomeActivity, model: FileBrowserModel, themeSettings: T
                     extraBottomSpace = (if (showsClipboard) PASTE_BAR_SPACE.dp else 0.dp) + selectionCardSpace,
                     onItemClick = ::onItemClick,
                     onItemLongClick = ::onItemLongClick,
-                    onShowTabPath = { index, chip -> tabPath = TabPathRequest(index, chip) },
                     cardMenu = if (pick == null) {
                         { cardMenu() }
                     } else {

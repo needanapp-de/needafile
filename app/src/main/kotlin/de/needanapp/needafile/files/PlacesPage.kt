@@ -19,7 +19,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -75,7 +74,6 @@ fun PlacesPage(
     nestedScrollConnection: NestedScrollConnection,
     extraBottomSpace: Dp,
     serversVersion: Int,
-    onShowTabPath: (Int, Rect) -> Unit,
     onAddServer: () -> Unit,
     onAddVault: () -> Unit,
 ) {
@@ -110,7 +108,6 @@ fun PlacesPage(
         contentPadding = listPadding,
         modifier = Modifier.fillMaxSize().scrollbar(listState, listPadding).nestedScroll(nestedScrollConnection),
     ) {
-        item(key = "tabs") { TabsRow(model, onShowTabPath, Modifier.padding(bottom = 4.dp)) }
         item(key = "storages") {
             val places = storages.map { storage ->
                 val space = if (storage.kind == LocationKind.ROOT) null else rememberStorageSpace(storage.path, model.transferRunning)
