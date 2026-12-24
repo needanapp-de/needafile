@@ -413,8 +413,18 @@ private fun Pane(
                     }
                 }
                 val listState = remember(path) { LazyListState() }
+                // the entry marked last: a long press on another one marks everything in between, dragging on marks more
+                var anchor by remember(path) { mutableStateOf<String?>(null) }
+                val drag = remember { DragSelection() }
+                val mark: (FileEntry) -> Unit = { item ->
+                    marks.toggle(item)
+                    if (item.path in marks) anchor = item.path
+                }
                 Box(Modifier.weight(1f)) {
-                    LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize().dragSelection(drag, marks::setTo, shown, listState, listState::keyAt, top = 0.dp, bottom = 0.dp),
+                    ) {
                         if (canGoUp) {
                             item(key = "up") { UpRow(onUp) }
                         }
@@ -424,8 +434,13 @@ private fun Pane(
                                 marked = item.path in marks,
                                 isNarrow = isNarrow,
                                 isDeleting = model.deletionMarks?.markOf(item.path) != null,
-                                onClick = { if (marks.isNotEmpty()) marks.toggle(item) else onOpen(item) },
-                                onMark = { marks.toggle(item) },
+                                onClick = { if (marks.isNotEmpty()) mark(item) else onOpen(item) },
+                                onMark = { mark(item) },
+                                onLongClick = {
+                                    rangeTo(item, anchor, marks.keys, shown).forEach { marks[it.path] = it }
+                                    anchor = item.path
+                                    drag.begin(item, marks)
+                                },
                             )
                         }
                         if (shown.isEmpty()) {
@@ -442,6 +457,13 @@ private fun Pane(
 
 private fun SnapshotStateMap<String, FileEntry>.toggle(item: FileEntry) {
     if (remove(item.path) == null) put(item.path, item)
+}
+
+/** Marks [before] and [range], nothing else. */
+private fun SnapshotStateMap<String, FileEntry>.setTo(before: Map<String, FileEntry>, range: List<FileEntry>) {
+    val wanted = before + range.associateBy { it.path }
+    keys.retainAll(wanted.keys)
+    wanted.forEach { (path, item) -> if (path !in this) put(path, item) }
 }
 
 /** For the head of a pane on a low screen: how many entries are marked and their size, else the place and how many entries. */
@@ -511,7 +533,7 @@ private fun UpRow(onUp: () -> Unit) {
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PaneRow(item: FileEntry, marked: Boolean, isNarrow: Boolean, isDeleting: Boolean, onClick: () -> Unit, onMark: () -> Unit) {
+private fun PaneRow(item: FileEntry, marked: Boolean, isNarrow: Boolean, isDeleting: Boolean, onClick: () -> Unit, onMark: () -> Unit, onLongClick: () -> Unit) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val colors = MaterialTheme.colorScheme
@@ -529,7 +551,7 @@ private fun PaneRow(item: FileEntry, marked: Boolean, isNarrow: Boolean, isDelet
                 onClick = onClick,
                 onLongClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onMark()
+                    onLongClick()
                 },
             )
             .heightIn(min = 44.dp)

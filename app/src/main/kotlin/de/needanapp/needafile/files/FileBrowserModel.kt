@@ -149,8 +149,11 @@ class FileBrowserModel : ViewModel() {
     /** The kind of files the search is narrowed to, null for any; reset with the search. */
     var searchFilter by mutableStateOf<SearchFilter?>(null)
 
-    /** Selected items by path, in the order they were picked. */
+    /** Selected items by path. */
     val selection = mutableStateMapOf<String, FileEntry>()
+
+    /** The entry selected last, where a long press on another one selects from. */
+    private var selectionAnchor: String? = null
     val isSelecting get() = selection.isNotEmpty()
 
     var clipboard by mutableStateOf(TransferClipboard.items)
@@ -861,7 +864,15 @@ class FileBrowserModel : ViewModel() {
     fun toggleSelection(item: FileEntry) {
         if (selection.remove(item.path) == null && canSelect(item)) {
             selection[item.path] = item
+            selectionAnchor = item.path
         }
+    }
+
+    /** A long press on [item]: selects it and, with others selected, everything in between as shown in [order]. */
+    fun selectTo(item: FileEntry, order: List<FileEntry>) {
+        if (!canSelect(item)) return
+        select(rangeTo(item, selectionAnchor, selection.keys, order))
+        selectionAnchor = item.path
     }
 
     fun select(items: List<FileEntry>) {
@@ -879,7 +890,8 @@ class FileBrowserModel : ViewModel() {
 
     fun clearSelection() = selection.clear()
 
-    val selectedItems: List<FileEntry> get() = selection.values.toList()
+    /** What the actions work on: a folder stands for its content, even if that is selected as well (tree, search). */
+    val selectedItems: List<FileEntry> get() = selection.values.withoutNested()
 
     // endregion
 

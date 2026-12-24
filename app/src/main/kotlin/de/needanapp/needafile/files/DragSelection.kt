@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import de.needanapp.needafile.core.FileEntry
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -114,7 +115,31 @@ internal class DragSelection {
 }
 
 /**
- * Lets [drag] select over the lazy list or grid this is set on: [order] are its entries as shown, [keyAt] gives the
+ * What a long press on [item] selects: with nothing [selected] or on an entry that already is, only itself; otherwise
+ * every entry of [order], the list as shown, from [anchor] to it. The anchor is the entry selected last; once that one
+ * is no longer selected or shown, the closest selected entry takes its place.
+ */
+internal fun rangeTo(item: FileEntry, anchor: String?, selected: Set<String>, order: List<FileEntry>): List<FileEntry> {
+    val to = order.indexOfFirst { it.path == item.path }
+    if (to < 0 || item.path in selected) return listOf(item)
+    val from = order.indexOfFirst { it.path == anchor && it.path in selected }.takeIf { it >= 0 }
+        ?: order.indices.filter { order[it].path in selected }.minByOrNull { abs(it - to) }
+        ?: return listOf(item)
+    return order.subList(min(from, to), max(from, to) + 1)
+}
+
+/** These entries without those lying in a folder that is among them too: whatever happens to the folder includes them. */
+internal fun Collection<FileEntry>.withoutNested(): List<FileEntry> {
+    val folders = filter { it.isDirectory }.mapTo(HashSet()) { it.path }
+    if (folders.isEmpty()) return toList()
+    return filterNot { entry -> generateSequence(entry.path.parentOrNull()) { it.parentOrNull() }.any { it in folders } }
+}
+
+private fun String.parentOrNull(): String? = lastIndexOf('/').takeIf { it > 0 }?.let { substring(0, it) }
+
+/**
+ * Lets [drag] select over the lazy list or grid this is set on, passing what was selected before and the range so far
+ * to [select]: [order] are its entries as shown, [keyAt] gives the
  * key of the entry at a point of it, [state] scrolls it. [top] and [bottom] are covered by the header and the pill; near
  * them the list scrolls along. It watches before the list does, so once a long press started a drag, the list neither
  * scrolls nor pages, and lifting the finger taps nothing.
@@ -122,7 +147,7 @@ internal class DragSelection {
 @Composable
 internal fun Modifier.dragSelection(
     drag: DragSelection,
-    model: FileBrowserModel,
+    select: (before: Map<String, FileEntry>, range: List<FileEntry>) -> Unit,
     order: List<FileEntry>,
     state: ScrollableState,
     keyAt: (Offset) -> Any?,
@@ -132,6 +157,7 @@ internal fun Modifier.dragSelection(
     val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
     val currentOrder by rememberUpdatedState(order)
+    val currentSelect by rememberUpdatedState(select)
     val currentKeyAt by rememberUpdatedState(keyAt)
     val edges by rememberUpdatedState(with(density) { ScrollEdges(top.toPx(), bottom.toPx(), EDGE_ZONE.toPx(), MAX_SCROLL_SPEED.toPx()) })
     var height by remember { mutableIntStateOf(0) }
@@ -139,7 +165,7 @@ internal fun Modifier.dragSelection(
     fun follow(position: Offset) {
         drag.onMove(position, edges.speedAt(position.y, height))
         val path = currentKeyAt(position) as? String ?: return
-        if (drag.moveTo(path, currentOrder, model::setSelection)) {
+        if (drag.moveTo(path, currentOrder, currentSelect)) {
             haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
         }
     }

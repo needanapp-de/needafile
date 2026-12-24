@@ -1,0 +1,1 @@
+Select several files the familiar way: with one file selected, press and hold another above or below it and everything in between is selected too. Holding and dragging on also selects everything up to your finger, now in every layout, including table, outline and two panes. If an unfolded folder is selected along with its content, the content is no longer copied or counted twice.

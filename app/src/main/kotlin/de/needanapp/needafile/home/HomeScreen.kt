@@ -309,15 +309,8 @@ fun HomeScreen(activity: HomeActivity, model: FileBrowserModel, themeSettings: T
         }
     }
 
-    fun onItemLongClick(item: FileEntry) {
-        if (pick != null) {
-            model.toggleSelection(item)
-            return
-        }
-
-        // a long press selects (dragging on selects more); the pill then holds the actions, "more" the whole menu
-        model.select(listOf(item))
-    }
+    // a long press selects, with others selected everything in between as well (dragging on selects more)
+    fun onItemLongClick(item: FileEntry, order: List<FileEntry>) = model.selectTo(item, order)
 
     BackHandler(enabled = isFiles && model.isSelecting) { model.clearSelection() }
     BackHandler(enabled = isFiles && !model.isSelecting && model.canGoUp()) { model.goUp() }
@@ -344,7 +337,7 @@ fun HomeScreen(activity: HomeActivity, model: FileBrowserModel, themeSettings: T
     val editor = serverEditor
     val title = when {
         editor != null -> stringResource(if (editor.server == null) R.string.add_server else R.string.edit_server)
-        isFiles && model.isSelecting -> pluralStringResource(R.plurals.selected_items, model.selection.size, model.selection.size)
+        isFiles && model.isSelecting -> model.selectedItems.size.let { pluralStringResource(R.plurals.selected_items, it, it) }
         isFiles && model.showsPlaces -> stringResource(R.string.places)
         isFiles -> crumbs.lastOrNull()?.first ?: pages[0].label
         page == HomePage.SETTINGS && settingsSubPage != null -> stringResource(settingsSubPage!!.title)

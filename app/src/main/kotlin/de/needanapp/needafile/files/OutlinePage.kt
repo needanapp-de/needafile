@@ -91,7 +91,7 @@ fun OutlinePage(
     infoPaths: Set<String>,
     infoCardHeight: Dp,
     onItemClick: (FileEntry) -> Unit,
-    onItemLongClick: (FileEntry) -> Unit,
+    onItemLongClick: (FileEntry, List<FileEntry>) -> Unit,
     onShowInfo: (FileEntry) -> Unit,
 ) {
     val activity = LocalActivity.current as? BaseActivity ?: return
@@ -115,6 +115,15 @@ fun OutlinePage(
     val gone = model.deletionMarks?.gone.orEmpty()
     val rows = tree.rows(items, entryOrder(model.sorting), gone)
     val listState = remember(path) { LazyListState() }
+
+    // a long press selects, with others selected everything in between; dragging on selects up to the finger
+    val drag = remember { DragSelection() }
+    val order = remember(rows) { rows.filterIsInstance<OutlineRow.Entry>().map { it.entry } }
+    val onLongClick: (FileEntry) -> Unit = { item ->
+        onItemLongClick(item, order)
+        drag.begin(item, model.selection)
+    }
+    val coveredBelow = maxOf(contentPadding.calculateBottomPadding() + PillArea + extraBottomSpace, infoCardHeight)
 
     // the file whose info card shows moves up right above the card when the card covers it, again as the card grows
     val focusPath = infoPaths.singleOrNull()
@@ -141,7 +150,10 @@ fun OutlinePage(
                 LazyColumn(
                     state = listState,
                     contentPadding = listPadding,
-                    modifier = Modifier.fillMaxSize().nestedScroll(nestedScrollConnection),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .dragSelection(drag, model::setSelection, order, listState, listState::keyAt, top, coveredBelow)
+                        .nestedScroll(nestedScrollConnection),
                 ) {
                     model.lockedVault?.let { location ->
                         item(key = "vault_banner") { LockedVaultBanner(onUnlock = { model.requestVaultUnlock(location) }) }
@@ -169,7 +181,7 @@ fun OutlinePage(
                                             else -> onShowInfo(item)
                                         }
                                     },
-                                    onLongClick = { onItemLongClick(item) },
+                                    onLongClick = { onLongClick(item) },
                                     onIconClick = { model.toggleSelection(item) },
                                     onEnter = { model.open(item.path) },
                                 )

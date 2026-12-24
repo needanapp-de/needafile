@@ -81,7 +81,7 @@ import java.util.Locale
 /**
  * The open folder as a table (on trial, see [BrowserLayout.TABLE]): fixed columns for name, size and date, a tap on a
  * column title sorts by it. Every other row is lightly shaded, every file shows a sheet in the color of its kind with
- * its extension on a band. A tap opens, a long press or a tap on the symbol selects; below the rows how many folders and
+ * its extension on a band. A tap opens, a long press or a tap on the symbol selects, dragging on selects more; below the rows how many folders and
  * files there are, their size and the free space.
  */
 @Composable
@@ -91,7 +91,7 @@ fun TablePage(
     nestedScrollConnection: NestedScrollConnection,
     extraBottomSpace: Dp,
     onItemClick: (FileEntry) -> Unit,
-    onItemLongClick: (FileEntry) -> Unit,
+    onItemLongClick: (FileEntry, List<FileEntry>) -> Unit,
 ) {
     val path = model.currentPath
     val top = contentPadding.calculateTopPadding()
@@ -111,6 +111,14 @@ fun TablePage(
     // the columns grow with the font size, so their numbers keep fitting
     val columns = with(density) { TableColumns(size = SIZE_COLUMN.toDp(), date = DATE_COLUMN.toDp()) }
 
+    // a long press selects, with others selected everything in between; dragging on selects up to the finger
+    val drag = remember { DragSelection() }
+    val onLongClick: (FileEntry) -> Unit = { item ->
+        onItemLongClick(item, rows)
+        drag.begin(item, model.selection)
+    }
+    val coveredBelow = contentPadding.calculateBottomPadding() + PillArea + extraBottomSpace
+
     Box(Modifier.fillMaxSize()) {
         RefreshBox(
             isRefreshing = false,
@@ -124,7 +132,10 @@ fun TablePage(
                 LazyColumn(
                     state = listState,
                     contentPadding = listPadding,
-                    modifier = Modifier.fillMaxSize().nestedScroll(nestedScrollConnection),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .dragSelection(drag, model::setSelection, rows, listState, listState::keyAt, top, coveredBelow)
+                        .nestedScroll(nestedScrollConnection),
                 ) {
                     model.lockedVault?.let { location ->
                         item(key = "vault_banner") { LockedVaultBanner(onUnlock = { model.requestVaultUnlock(location) }) }
@@ -140,7 +151,7 @@ fun TablePage(
                             isDeleting = model.deletionMarks?.markOf(item.path) != null,
                             columns = columns,
                             onClick = { onItemClick(item) },
-                            onLongClick = { onItemLongClick(item) },
+                            onLongClick = { onLongClick(item) },
                             onIconClick = { model.toggleSelection(item) },
                         )
                     }

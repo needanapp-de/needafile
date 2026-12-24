@@ -178,7 +178,7 @@ private const val STALE_ENTRIES_MS = 300L
 internal val PillSpace = 104.dp
 
 /** What the pill covers at the bottom, its gap below included; dragging to select scrolls along near it. */
-private val PillArea = 72.dp
+internal val PillArea = 72.dp
 
 /**
  * The file browser: the tabs as chips, then the folder's entries as list or grid, or the search results. Scrolls below
@@ -191,7 +191,7 @@ fun FileBrowserPage(
     nestedScrollConnection: NestedScrollConnection,
     extraBottomSpace: Dp,
     onItemClick: (FileEntry) -> Unit,
-    onItemLongClick: (FileEntry) -> Unit,
+    onItemLongClick: (FileEntry, List<FileEntry>) -> Unit,
     cardMenu: (@Composable () -> CardMenu)? = null,
     validateName: (FileEntry, String) -> String? = { _, _ -> null },
     onRename: (FileEntry, String) -> Unit = { _, _ -> },
@@ -238,11 +238,12 @@ fun FileBrowserPage(
     }
     val scrollLabel: (Any) -> String? = { scrollLabels[it] }
 
-    // a long press selects, dragging on from there selects every entry up to the one under the finger
+    // a long press selects, with others selected everything in between; dragging on from there selects every entry up to
+    // the one under the finger
     val drag = remember { DragSelection() }
     val order = if (groups == null) shown else groups.filterNot { model.isGroupCollapsed(it.key) }.flatMap { it.items }
     val onLongClick: (FileEntry) -> Unit = { item ->
-        onItemLongClick(item)
+        onItemLongClick(item, order)
         drag.begin(item, model.selection)
     }
     val coveredBelow = contentPadding.calculateBottomPadding() + PillArea + extraBottomSpace
@@ -272,7 +273,7 @@ fun FileBrowserPage(
                         contentPadding = PaddingValues(top = top, bottom = bottom, start = side, end = side),
                         modifier = Modifier
                             .fillMaxSize()
-                            .dragSelection(drag, model, order, gridState, { gridState.keyAt(it, sidePx) }, top, coveredBelow)
+                            .dragSelection(drag, model::setSelection, order, gridState, { gridState.keyAt(it, sidePx) }, top, coveredBelow)
                             .nestedScroll(nestedScrollConnection),
                     ) {
                         model.lockedVault?.let { location ->
@@ -354,7 +355,7 @@ fun FileBrowserPage(
                         contentPadding = listPadding,
                         modifier = Modifier
                             .fillMaxSize()
-                            .dragSelection(drag, model, order, listState, listState::keyAt, top, coveredBelow)
+                            .dragSelection(drag, model::setSelection, order, listState, listState::keyAt, top, coveredBelow)
                             .nestedScroll(nestedScrollConnection),
                     ) {
                         if (!isSearching) {
