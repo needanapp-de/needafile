@@ -1,5 +1,6 @@
 package de.needanapp.needafile.vault
 
+import de.needanapp.needafile.transfer.SkippedFiles
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -70,7 +71,7 @@ class VaultFileReaderTest {
     private fun upload(vault: VaultFileSystem, size: Int): ByteArray {
         val content = Random(size).nextBytes(size)
         val file = File(temp.newFolder(), "datei-$size.bin").apply { writeBytes(content) }
-        vault.upload(listOf(file), "/", { false }, {})
+        vault.upload(listOf(file), "/", SkippedFiles.NONE, { false }, {})
         return content
     }
 

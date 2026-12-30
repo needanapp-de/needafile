@@ -17,6 +17,7 @@ import de.needanapp.needafile.remote.ServerFileSystem
 import de.needanapp.needafile.remote.getRemoteServerId
 import de.needanapp.needafile.remote.getRemoteServerPath
 import de.needanapp.needafile.remote.isRemotePath
+import de.needanapp.needafile.transfer.SkippedFiles
 import de.needanapp.needafile.transfer.TransferProgress
 import java.io.File
 import java.security.MessageDigest
@@ -161,7 +162,7 @@ object VaultSessions {
     ): File {
         val location = path.getVaultLocation()
         val folder = File(cacheFolder(context, location), "$kind/$key").apply { mkdirs() }
-        return get(location).download(listOf(item), folder, isCancelled, onProgress).single()
+        return get(location).download(listOf(item), folder, SkippedFiles.NONE, isCancelled, onProgress).single()
     }
 
     private fun cacheFolder(context: Context, location: String) = File(cacheRoot(context), hash(location))

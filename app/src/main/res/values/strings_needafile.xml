@@ -41,6 +41,8 @@
     <string name="places_hint">Tap to open in a new tab</string>
     <string name="places_device">Device</string>
     <string name="places_recent">Recently opened</string>
+    <string name="places_recent_clear">Clear</string>
+    <string name="places_recent_remove">Take %s off the list</string>
     <string name="places_add">Add</string>
     <string name="places_just_now">Just now</string>
     <string name="storage_free">%s free</string>
@@ -79,9 +81,18 @@
     <string name="transfer_cancelled">Copying cancelled</string>
     <string name="transfer_failed">Copying failed: %s</string>
     <string name="transfer_conflict_title">Already exists</string>
-    <string name="transfer_conflict_message">Already in the target folder:\n%s</string>
-    <string name="transfer_overwrite">Overwrite</string>
-    <string name="transfer_skip">Skip</string>
+    <string name="transfer_conflict_count">%1$d of %2$d already exist</string>
+    <string name="transfer_only_other_size">Only if the size differs</string>
+    <string name="transfer_overwrite_all">Overwrite all</string>
+    <string name="transfer_skip_existing">Skip existing</string>
+    <string name="transfer_conflict_copy">Copy</string>
+    <string name="transfer_conflict_move">Move</string>
+    <string name="transfer_comparing">Comparing…</string>
+    <string name="transfer_choice_amount">%1$s, %2$s</string>
+    <string name="transfer_same_size">%1$d same size</string>
+    <string name="transfer_other_size">%1$d other size</string>
+    <string name="transfer_nothing_differs">Nothing copied, all files are there in the same size</string>
+    <string name="transfer_compare_failed">The sizes could not be compared: %1$s</string>
     <string name="transfer_channel_name">File transfers</string>
     <string name="transfer_already_running">Another operation is still running</string>
     <string name="transfer_pause">Pause</string>
@@ -245,11 +256,10 @@
     <string name="quoted_name">“%s”</string>
     <!-- SSH host keys (trust on first use) -->
     <string name="host_key_unknown_title">Unknown server</string>
-    <string name="host_key_unknown_message">This is the first connection to %s. Compare the fingerprint below with the one of the server (e.g. ssh-keygen -lf on the server) before trusting it.</string>
-    <string name="host_key_changed_title">Server key changed!</string>
+    <string name="host_key_unknown_message">This is the first connection to %s. Compare the fingerprint with the one of the server (e.g. ssh-keygen -lf on the server) before trusting it.</string>
+    <string name="host_key_changed_title">Key changed!</string>
     <string name="host_key_changed_message">The key of %s differs from the one confirmed before. This happens after the server was reinstalled, but it can also mean that someone intercepts the connection. Only accept the new key if you know why it changed.</string>
     <string name="host_key_current">Key of the server</string>
-    <string name="host_key_previous">Key confirmed before</string>
     <string name="host_key_trust">Trust</string>
     <string name="host_key_accept_new">Accept new key</string>
     <string name="host_key_unconfirmed">The key of %s isn\'t confirmed yet</string>
@@ -267,8 +277,8 @@
     <string name="ftp_plain_message">%s doesn\'t support FTPS. Connect unencrypted? Username, password and files then travel readable over the network. The decision is remembered for this server and can be changed in its settings.</string>
     <string name="ftp_plain_confirm">Connect unencrypted</string>
     <string name="certificate_unknown_title">Unknown certificate</string>
-    <string name="certificate_unknown_message">%s presents a certificate Android doesn\'t trust, e.g. a self-signed one. Compare the fingerprint below with the one of the server before trusting it.</string>
-    <string name="certificate_name_mismatch_message">The certificate of %s is issued for another name. Only trust it if you know the server and the fingerprint below matches its certificate.</string>
+    <string name="certificate_unknown_message">%s presents a certificate Android doesn\'t trust, e.g. a self-signed one. Compare the fingerprint with the one of the server before trusting it.</string>
+    <string name="certificate_name_mismatch_message">The certificate of %s is issued for another name. Only trust it if you know the server and the fingerprint matches its certificate.</string>
     <string name="certificate_changed_title">Certificate changed!</string>
     <string name="certificate_changed_message">The certificate of %s differs from the one confirmed before. This happens when the certificate was renewed, but it can also mean that someone intercepts the connection. Only accept the new certificate if you know why it changed.</string>
     <string name="certificate_fingerprint">Fingerprint (SHA-256)</string>
@@ -415,7 +425,6 @@
     <string name="go_back">Back</string>
     <string name="servers_empty_title">No servers yet</string>
     <string name="open_server">Browse</string>
-    <string name="delete_server_question">Delete the connection to %1$s? Files on the server stay untouched.</string>
     <string name="appearance_summary">Mode, colors, blur, size, font and language</string>
     <!-- the settings page -->
     <string name="settings_files">Files</string>
@@ -436,7 +445,6 @@
     <string name="save_as">Save as</string>
     <string name="cancel_picking">Cancel</string>
     <string name="replace_file_title">Replace file?</string>
-    <string name="replace_file_question">“%s” already exists. Replace it?</string>
     <string name="replace">Replace</string>
     <plurals name="use_picked_files">
         <item quantity="one">Use %d file</item>
@@ -717,12 +725,7 @@
     <string name="archive_status_none">Not encrypted</string>
     <string name="archive_status_weak">Weak encryption</string>
     <string name="archive_status_strong">Encrypted</string>
-    <string name="host_key_status_unknown">Not trusted yet</string>
-    <string name="host_key_status_changed">The key has changed</string>
-    <string name="certificate_card">Certificate</string>
     <string name="certificate_card_previous">Confirmed before</string>
-    <string name="certificate_status_changed">The certificate has changed</string>
-    <string name="certificate_status_mismatch">Issued for another name</string>
     <!-- the servers as status cards -->
     <string name="server_detail_protocol">Protocol</string>
     <string name="server_detail_address">Address</string>
@@ -808,7 +811,6 @@
     <string name="server_category_up">Move up</string>
     <string name="server_category_down">Move down</string>
     <string name="server_category_delete_title">Delete category</string>
-    <string name="server_category_delete_question">Delete “%1$s”? Its servers are kept and are then listed under “No category”.</string>
     <string name="server_category_delete_note">Deleting keeps the servers; they move to “No category”.</string>
     <string name="server_category_taken">There is a category with this name already</string>
     <string name="server_category_none">No category</string>
@@ -828,4 +830,30 @@
         <item quantity="one">Category · %d server</item>
         <item quantity="other">Category · %d servers</item>
     </plurals>
+    <!-- facts in dialogs -->
+    <string name="fact_pending">…</string>
+    <string name="fact_unknown">unknown</string>
+    <string name="fact_folders">Folders</string>
+    <string name="fact_files">Files</string>
+    <string name="fact_modified">Modified</string>
+    <string name="fact_free_after">Free after</string>
+    <string name="fact_reversible">Reversible</string>
+    <string name="fact_no">no</string>
+    <string name="fact_name">Name</string>
+    <string name="fact_name_free">free</string>
+    <string name="fact_name_length">Length</string>
+    <string name="fact_name_length_value">%1$d of %2$d</string>
+    <string name="fact_servers_inside">Servers</string>
+    <string name="fact_key_new">New</string>
+    <string name="fact_key_previous">Previous</string>
+    <string name="fact_readable">readable</string>
+    <string name="delete_file_question">Delete file?</string>
+    <string name="delete_folder_question">Delete folder?</string>
+    <string name="delete_image_question">Delete picture?</string>
+    <string name="replace_file_message">A file with this name already exists and would be replaced.</string>
+    <string name="archive_password_title">Encrypted archive</string>
+    <string name="vault_caption">%1$s\nCryptomator vault</string>
+    <string name="resize_from">now %1$d × %2$d</string>
+    <string name="delete_server_message">Only the connection is deleted, the files on the server stay as they are.</string>
+    <string name="server_category_delete_message">The servers in it are kept and then listed under “No category”.</string>
 </resources>

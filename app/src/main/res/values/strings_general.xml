@@ -111,6 +111,7 @@
     <string name="enable_root_access">Root access</string>
     <string name="press_back_twice">Press back twice to close the app</string>
     <string name="swipe_pages">Swipe over the files to change the tab, over the pill to change the page</string>
+    <string name="keep_recent_folders">Shows the folders opened last among the places. Turned off, nothing is kept and the list is deleted.</string>
 
     <!-- the home folder -->
     <string name="set_as_home_folder">Make home folder</string>

@@ -250,6 +250,7 @@ private fun ResizeDialog(width: Int, height: Int, onDismiss: () -> Unit, onResiz
         onDismiss = onDismiss,
         confirmEnabled = newWidth != null && newHeight != null,
         icon = Icons.Outlined.PhotoSizeSelectLarge,
+        caption = stringResource(R.string.resize_from, width, height),
     ) {
         OutlinedTextField(
             value = widthText,
@@ -318,6 +319,7 @@ private fun DrawOptions(session: EditorSession) {
             title = stringResource(R.string.image_editor_custom_color),
             confirmLabel = stringResource(R.string.ok),
             icon = Icons.Outlined.Palette,
+            wide = true,
             onConfirm = {
                 session.drawColor = picked
                 picking = false

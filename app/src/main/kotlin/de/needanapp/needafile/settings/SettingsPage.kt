@@ -18,6 +18,7 @@ import androidx.compose.material.icons.outlined.KeyboardDoubleArrowLeft
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PhonelinkLock
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Swipe
 import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material.icons.outlined.TipsAndUpdates
@@ -108,6 +109,7 @@ private fun SettingsList(
     var pressBackTwice by remember { mutableStateOf(config.pressBackTwice) }
     var swipePages by remember { mutableStateOf(config.swipePages) }
     var browserLayout by remember { mutableStateOf(BrowserLayout.of(config.browserLayout)) }
+    var keepRecentFolders by remember { mutableStateOf(config.keepRecentFolders) }
     var autoGallery by remember { mutableStateOf(config.autoGallery) }
     var skipDeleteConfirmation by remember { mutableStateOf(config.skipDeleteConfirmation) }
     var isProtected by remember { mutableStateOf(Protections.get(activity, ProtectionKind.APP) != null) }
@@ -188,6 +190,15 @@ private fun SettingsList(
                             skipDeleteConfirmation = value
                             config.skipDeleteConfirmation = value
                         }, shape, m, Icons.Outlined.DeleteForever, iconInCircle = true)
+                    },
+                )
+                line(
+                    { m, shape ->
+                        ToggleTile(stringResource(R.string.places_recent), keepRecentFolders, { value ->
+                            keepRecentFolders = value
+                            config.keepRecentFolders = value
+                            onSettingsChanged()
+                        }, shape, m, Icons.Outlined.History, iconInCircle = true, description = stringResource(R.string.keep_recent_folders))
                     },
                 )
                 // the files page as a table (the default), the classic list, a tree or two panes; two choices per line, so the names fit

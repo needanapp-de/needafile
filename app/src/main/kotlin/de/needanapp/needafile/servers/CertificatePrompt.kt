@@ -8,21 +8,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.GppMaybe
 import androidx.compose.material.icons.outlined.NoEncryption
 import androidx.compose.material.icons.outlined.VerifiedUser
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import de.needanapp.design.components.CardStatus
 import de.needanapp.design.components.ContentDialog
-import de.needanapp.design.components.Detail
-import de.needanapp.design.components.DetailTile
-import de.needanapp.design.components.StatusTile
-import de.needanapp.design.components.StatusTone
-import de.needanapp.design.components.TileCard
+import de.needanapp.design.components.DialogCode
+import de.needanapp.design.components.DialogFact
+import de.needanapp.design.components.DialogFacts
 import de.needanapp.needafile.R
 import de.needanapp.needafile.remote.HostKeyException
 import de.needanapp.needafile.remote.NeedsTrustDecision
@@ -63,8 +57,17 @@ private fun PlainFtpPrompt(error: PlainFtpRequiredException, onTrusted: () -> Un
         onDismiss = onDismiss,
         isDestructive = true,
         icon = Icons.Outlined.NoEncryption,
+        caption = error.host,
+        note = stringResource(R.string.ftp_plain_message, error.host),
     ) {
-        Text(stringResource(R.string.ftp_plain_message, error.host))
+        val readable = stringResource(R.string.fact_readable)
+        DialogFacts(
+            listOf(
+                DialogFact(stringResource(R.string.server_detail_protocol), "FTP"),
+                DialogFact(stringResource(R.string.password), readable, isWarning = true),
+                DialogFact(stringResource(R.string.fact_files), readable, isWarning = true),
+            ),
+        )
     }
 }
 
@@ -98,36 +101,26 @@ fun CertificatePrompt(error: UntrustedCertificateException, onTrusted: () -> Uni
         },
         onDismiss = onDismiss,
         isDestructive = previous != null,
-        icon = if (previous == null) Icons.Outlined.VerifiedUser else Icons.Outlined.GppMaybe,
+        icon = if (previous == null && !rejection.isNameMismatch) Icons.Outlined.VerifiedUser else Icons.Outlined.GppMaybe,
+        caption = address,
+        note = stringResource(message, address),
     ) {
-        Text(stringResource(message, address), color = if (previous != null) MaterialTheme.colorScheme.error else Color.Unspecified)
-        Spacer(Modifier.height(12.dp))
-        val status = when {
-            previous != null -> CardStatus(stringResource(R.string.certificate_status_changed), Icons.Outlined.GppMaybe, StatusTone.ERROR)
-            rejection.isNameMismatch -> CardStatus(stringResource(R.string.certificate_status_mismatch), Icons.Outlined.GppMaybe, StatusTone.ERROR)
-            else -> CardStatus(stringResource(R.string.host_key_status_unknown), Icons.Outlined.VerifiedUser, StatusTone.ACCENT)
+        DialogCode(stringResource(R.string.certificate_fingerprint), KnownCertificates.fingerprint(presented))
+        if (previous != null) {
+            Spacer(Modifier.height(10.dp))
+            DialogCode(stringResource(R.string.certificate_card_previous), KnownCertificates.fingerprint(previous))
         }
-        val shown = listOf(
-            Detail(stringResource(R.string.certificate_fingerprint), KnownCertificates.fingerprint(presented), isCode = true),
-            Detail(stringResource(R.string.certificate_issued_to), issuedTo(details, presented)),
-            Detail(stringResource(R.string.certificate_issued_by), details.issuedBy.cName.ifEmpty { details.issuedBy.dName }),
-            Detail(
-                stringResource(R.string.certificate_validity),
-                stringResource(R.string.certificate_validity_value, dateFormat.format(presented.notBefore), dateFormat.format(presented.notAfter)),
+        Spacer(Modifier.height(6.dp))
+        DialogFacts(
+            listOf(
+                DialogFact(stringResource(R.string.certificate_issued_to), issuedTo(details, presented), isWarning = rejection.isNameMismatch),
+                DialogFact(stringResource(R.string.certificate_issued_by), details.issuedBy.cName.ifEmpty { details.issuedBy.dName }),
+                DialogFact(
+                    stringResource(R.string.certificate_validity),
+                    stringResource(R.string.certificate_validity_value, dateFormat.format(presented.notBefore), dateFormat.format(presented.notAfter)),
+                ),
             ),
         )
-        // the dialog is narrow, so each detail has a line of its own
-        TileCard(stringResource(R.string.certificate_card)) {
-            line({ m, shape -> StatusTile(status, shape, m) })
-            shown.forEach { detail -> line({ m, shape -> DetailTile(detail, shape, m) }) }
-        }
-        if (previous != null) {
-            Spacer(Modifier.height(12.dp))
-            TileCard(stringResource(R.string.certificate_card_previous)) {
-                val before = Detail(stringResource(R.string.certificate_fingerprint), KnownCertificates.fingerprint(previous), isCode = true)
-                line({ m, shape -> DetailTile(before, shape, m) })
-            }
-        }
     }
 }
 

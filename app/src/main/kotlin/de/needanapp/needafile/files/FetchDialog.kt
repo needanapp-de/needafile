@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.HourglassTop
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,8 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import de.needanapp.design.components.ContentDialog
 import de.needanapp.design.components.MarqueeText
+import de.needanapp.design.components.ProgressDialog
 import de.needanapp.design.components.SignalLinearProgressIndicator
 import de.needanapp.needafile.R
 import de.needanapp.needafile.core.formatSize
@@ -71,14 +70,11 @@ fun FetchDialog(fetch: FetchProgress, onDismiss: () -> Unit) {
         fetch.cancel()
         onDismiss()
     }
-    ContentDialog(
+    ProgressDialog(
         title = stringResource(fetch.title),
-        confirmLabel = stringResource(R.string.cancel),
-        onConfirm = cancel,
-        onDismiss = cancel,
-        dismissLabel = null,
+        cancelLabel = stringResource(R.string.cancel),
+        onCancel = cancel,
         icon = Icons.Outlined.HourglassTop,
-        confirmIcon = Icons.Rounded.Close,
     ) {
         MarqueeText(fetch.name, style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(16.dp))

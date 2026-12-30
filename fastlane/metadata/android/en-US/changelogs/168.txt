@@ -1,0 +1,1 @@
+“Recently opened” among the places is now up to you: the small cross takes a single folder off the list, “Clear” all of them at once. In the settings under “Files” the list can be turned off entirely; needafile then no longer remembers opened folders and deletes the ones it had. The folders themselves are never touched.

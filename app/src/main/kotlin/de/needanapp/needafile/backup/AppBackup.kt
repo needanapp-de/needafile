@@ -150,6 +150,7 @@ object AppBackup {
             setOf(
                 SettingKeys.SHOW_HIDDEN, SettingKeys.BACK_TWICE, SettingKeys.DELETE_WITHOUT_ASKING, SettingKeys.CLOCK_24, SettingKeys.GRID_NAMES, SettingKeys.CARDS,
                 SettingKeys.AUTO_GALLERY, SettingKeys.VAULT_LOCK_SCREEN_OFF, SettingKeys.SWIPE_PAGES,
+                SettingKeys.KEEP_RECENT_FOLDERS,
             ),
         ),
         STRING("string", setOf(SettingKeys.DATE_PATTERN, SettingKeys.HOME_FOLDER, SettingKeys.APP_ICON, SettingKeys.APP_ICON_MOTIF)),

@@ -23,6 +23,7 @@ import de.needanapp.design.components.CardTileGroups
 import de.needanapp.design.components.ChoiceTile
 import de.needanapp.design.components.ConfirmDialog
 import de.needanapp.design.components.Detail
+import de.needanapp.design.components.DialogFact
 import de.needanapp.design.components.FloatingItemCard
 import de.needanapp.design.components.detailLines
 import de.needanapp.needafile.R
@@ -113,7 +114,7 @@ fun ServerInfoCard(
     if (confirmDelete) {
         ConfirmDialog(
             title = stringResource(R.string.delete_server),
-            message = stringResource(R.string.delete_server_question, server.getDisplayName()),
+            message = stringResource(R.string.delete_server_message),
             confirmLabel = stringResource(R.string.delete),
             onConfirm = {
                 onClose()
@@ -122,6 +123,11 @@ fun ServerInfoCard(
             onDismiss = { confirmDelete = false },
             isDestructive = true,
             icon = Icons.Outlined.Delete,
+            caption = server.getDisplayName(),
+            facts = listOf(
+                DialogFact(stringResource(R.string.server_detail_protocol), stringResource(protocolLabel(server.type))),
+                DialogFact(stringResource(R.string.server_detail_address), server.getSummary()),
+            ),
         )
     }
 }

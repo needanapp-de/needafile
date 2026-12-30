@@ -5,21 +5,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.GppMaybe
 import androidx.compose.material.icons.outlined.Key
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import de.needanapp.design.components.CardStatus
 import de.needanapp.design.components.ContentDialog
-import de.needanapp.design.components.Detail
-import de.needanapp.design.components.DetailTile
-import de.needanapp.design.components.StatusTile
-import de.needanapp.design.components.StatusTone
-import de.needanapp.design.components.TileCard
+import de.needanapp.design.components.DialogCode
 import de.needanapp.needafile.R
 import de.needanapp.needafile.remote.HostKeyException
 import de.needanapp.needafile.security.KnownHosts
@@ -47,31 +39,24 @@ fun HostKeyPrompt(error: HostKeyException, onTrusted: () -> Unit, onDismiss: () 
         onDismiss = onDismiss,
         isDestructive = previous != null,
         icon = if (previous == null) Icons.Outlined.Key else Icons.Outlined.GppMaybe,
+        caption = "$address\n${presented.type}",
+        note = stringResource(if (previous == null) R.string.host_key_unknown_message else R.string.host_key_changed_message, address),
     ) {
-        Text(
-            stringResource(if (previous == null) R.string.host_key_unknown_message else R.string.host_key_changed_message, address),
-            color = if (previous != null) MaterialTheme.colorScheme.error else Color.Unspecified,
-        )
-        Spacer(Modifier.height(12.dp))
-        val status = if (previous == null) {
-            CardStatus(stringResource(R.string.host_key_status_unknown), Icons.Outlined.Key, StatusTone.ACCENT)
-        } else {
-            CardStatus(stringResource(R.string.host_key_status_changed), Icons.Outlined.GppMaybe, StatusTone.ERROR)
-        }
-        // each key its type above its fingerprint
-        TileCard(stringResource(R.string.host_key_current)) {
-            line({ m, shape -> StatusTile(status, shape, m) })
-            val current = Detail(presented.type, presented.fingerprint, isCode = true)
-            line({ m, shape -> DetailTile(current, shape, m) })
-        }
+        DialogCode(stringResource(if (previous == null) R.string.host_key_current else R.string.fact_key_new), presented.fingerprint.inGroups())
         if (previous != null) {
-            Spacer(Modifier.height(12.dp))
-            TileCard(stringResource(R.string.host_key_previous)) {
-                val before = Detail(previous.type, previous.fingerprint, isCode = true)
-                line({ m, shape -> DetailTile(before, shape, m) })
-            }
+            Spacer(Modifier.height(10.dp))
+            // another kind of key is told, as its fingerprint can't be compared anyway
+            val label = stringResource(R.string.fact_key_previous) + if (previous.type != presented.type) " (${previous.type})" else ""
+            DialogCode(label, previous.fingerprint.inGroups())
         }
     }
 }
 
+/** "SHA256:" and the rest in groups of eight, which are easier to compare. */
+private fun String.inGroups(): String {
+    val start = indexOf(':') + 1
+    return take(start) + drop(start).chunked(GROUP_LENGTH).joinToString(" ")
+}
+
+private const val GROUP_LENGTH = 8
 private const val DEFAULT_SSH_PORT = 22

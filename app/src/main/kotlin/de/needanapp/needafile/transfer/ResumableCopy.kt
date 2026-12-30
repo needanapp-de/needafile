@@ -383,11 +383,12 @@ class ResumableCopy private constructor(
         private const val LARGE_FILE_BYTES = 8L * 1024 * 1024
         private const val MAX_FOLDER_DEPTH = 100
 
-        /** Copies the server [items] (folders with their content) into the phone folder [targetDir]; returns the files written. */
+        /** Copies the server [items] (folders with their content) into the phone folder [targetDir], but for the [skipped] ones; returns the files written. */
         fun download(
             server: ServerFileSystem,
             items: List<BrowserFile>,
             targetDir: File,
+            skipped: SkippedFiles,
             control: TransferControl,
             onProgress: (TransferProgress) -> Unit,
         ): List<File> {
@@ -397,7 +398,7 @@ class ResumableCopy private constructor(
                 fun collect(item: BrowserFile, target: File, depth: Int) {
                     control.checkpoint()
                     if (!item.isDirectory) {
-                        copy.jobs.add(FileJob(item.path, target.absolutePath, item.name, item.size, item.lastModified))
+                        if (item.path !in skipped) copy.jobs.add(FileJob(item.path, target.absolutePath, item.name, item.size, item.lastModified))
                         return
                     }
                     // a folder reached again through a symlink is left out; servers resolving links themselves could
@@ -413,8 +414,15 @@ class ResumableCopy private constructor(
             return copy.jobs.map { File(it.target) }
         }
 
-        /** Copies the phone's [items] (folders with their content) into the server folder [targetDir]. */
-        fun upload(server: ServerFileSystem, items: List<File>, targetDir: String, control: TransferControl, onProgress: (TransferProgress) -> Unit) {
+        /** Copies the phone's [items] (folders with their content) into the server folder [targetDir], but for the [skipped] ones. */
+        fun upload(
+            server: ServerFileSystem,
+            items: List<File>,
+            targetDir: String,
+            skipped: SkippedFiles,
+            control: TransferControl,
+            onProgress: (TransferProgress) -> Unit,
+        ) {
             val copy = ResumableCopy(server, isUpload = true, control, onProgress)
             copy.run { connection ->
                 connection.checkTarget(targetDir)
@@ -423,7 +431,7 @@ class ResumableCopy private constructor(
                     if (file.isDirectory) {
                         copy.folders.add(target)
                         file.listFiles()?.forEach { collect(it, joinRemotePath(target, it.name)) }
-                    } else {
+                    } else if (file.path !in skipped) {
                         copy.jobs.add(FileJob(file.absolutePath, target, file.name, file.length(), file.lastModified()))
                     }
                 }

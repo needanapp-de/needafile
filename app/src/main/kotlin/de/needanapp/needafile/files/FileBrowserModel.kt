@@ -257,7 +257,7 @@ class FileBrowserModel : ViewModel() {
     fun attach(activity: BaseActivity, pickRequest: PickRequest?, freshStart: Boolean = false) {
         this.activity = activity
         refreshServerNames()
-        if (recentFolders.isEmpty()) recentFolders = activity.config.recentFolders
+        syncRecentFolders()
         if (tabs.isEmpty() && freshStart && pickRequest == null) {
             tabs.add(activity.config.homeFolder)
             activeTab = 0
@@ -333,9 +333,26 @@ class FileBrowserModel : ViewModel() {
      */
     private fun rememberRecent(path: String) {
         val activity = activity ?: return
-        if (isPicking || path.isArchivePath() || path.isVaultPath() || path == locationRoot(path).trimEnd('/').ifEmpty { "/" }) return
+        if (!activity.config.keepRecentFolders || isPicking || path.isArchivePath() || path.isVaultPath() || path == locationRoot(path).trimEnd('/').ifEmpty { "/" }) return
         recentFolders = recordRecentFolder(recentFolders, path, System.currentTimeMillis())
         activity.config.recentFolders = recentFolders
+    }
+
+    /** Reads the recent folders again after the settings changed; with them turned off, the saved ones are deleted too. */
+    fun syncRecentFolders() {
+        val config = activity?.config ?: return
+        if (!config.keepRecentFolders) config.recentFolders = emptyList()
+        recentFolders = config.recentFolders
+    }
+
+    /** Takes [path] off the recent folders; the folder itself stays. */
+    fun forgetRecent(path: String) = saveRecent(recentFolders.filterNot { it.path == path })
+
+    fun forgetAllRecent() = saveRecent(emptyList())
+
+    private fun saveRecent(folders: List<RecentFolder>) {
+        recentFolders = folders
+        activity?.config?.recentFolders = folders
     }
 
     /** The [recentFolders] that can still be opened: no servers deleted meanwhile, no local folders gone; local ones only when picking. */

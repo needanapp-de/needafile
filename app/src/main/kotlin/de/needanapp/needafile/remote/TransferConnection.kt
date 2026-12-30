@@ -1,6 +1,7 @@
 package de.needanapp.needafile.remote
 
 import de.needanapp.needafile.transfer.ResumableCopy
+import de.needanapp.needafile.transfer.SkippedFiles
 import de.needanapp.needafile.transfer.TransferControl
 import de.needanapp.needafile.transfer.TransferProgress
 import java.io.Closeable
@@ -17,11 +18,11 @@ interface ServerFileSystem : RemoteFileSystem {
     /** Opens a connection for one copy, separate from the one used for browsing. */
     fun openTransfer(): TransferConnection
 
-    override fun download(items: List<BrowserFile>, targetDir: File, isCancelled: () -> Boolean, onProgress: (TransferProgress) -> Unit): List<File> =
-        ResumableCopy.download(this, items, targetDir, TransferControl.cancellable(isCancelled), onProgress)
+    override fun download(items: List<BrowserFile>, targetDir: File, skipped: SkippedFiles, isCancelled: () -> Boolean, onProgress: (TransferProgress) -> Unit): List<File> =
+        ResumableCopy.download(this, items, targetDir, skipped, TransferControl.cancellable(isCancelled), onProgress)
 
-    override fun upload(items: List<File>, targetDir: String, isCancelled: () -> Boolean, onProgress: (TransferProgress) -> Unit) {
-        ResumableCopy.upload(this, items, targetDir, TransferControl.cancellable(isCancelled), onProgress)
+    override fun upload(items: List<File>, targetDir: String, skipped: SkippedFiles, isCancelled: () -> Boolean, onProgress: (TransferProgress) -> Unit) {
+        ResumableCopy.upload(this, items, targetDir, skipped, TransferControl.cancellable(isCancelled), onProgress)
     }
 }
 

@@ -13,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import de.needanapp.design.components.ConfirmDialog
 import de.needanapp.design.components.TextInputDialog
 import de.needanapp.needafile.R
+import de.needanapp.needafile.core.existingFileFacts
 import de.needanapp.needafile.core.isAValidFilename
 import de.needanapp.needafile.core.isAudioFast
 import de.needanapp.needafile.core.toast
@@ -88,12 +89,14 @@ fun PickDialogHost(dialog: PickDialog?, folder: String, onDismiss: () -> Unit, s
             val file = File(dialog.path)
             ConfirmDialog(
                 title = stringResource(R.string.replace_file_title),
-                message = stringResource(R.string.replace_file_question, file.name),
+                message = stringResource(R.string.replace_file_message),
                 confirmLabel = stringResource(R.string.replace),
                 onConfirm = { activity.returnNewDocument(file.parent ?: folder, file.name) },
                 onDismiss = onDismiss,
                 isDestructive = true,
                 icon = Icons.Outlined.Autorenew,
+                caption = file.name,
+                facts = existingFileFacts(file),
             )
         }
     }

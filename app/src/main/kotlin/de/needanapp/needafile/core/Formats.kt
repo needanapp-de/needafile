@@ -2,8 +2,16 @@ package de.needanapp.needafile.core
 
 import android.content.Context
 import android.text.format.DateFormat
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import de.needanapp.design.components.DialogFact
+import de.needanapp.needafile.R
 import de.needanapp.needafile.settings.config
+import java.io.File
 import java.text.DecimalFormat
+import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -21,6 +29,21 @@ fun Long.formatSize(): String {
 }
 
 fun Int.formatSize() = toLong().formatSize()
+
+/** A number as people read it, e.g. "2.214". */
+fun Int.formatCount(): String = NumberFormat.getIntegerInstance().format(this)
+
+/** What is told about a file that is about to be replaced: its size and when it was changed. */
+@Composable
+fun existingFileFacts(file: File): List<DialogFact> {
+    val context = LocalContext.current
+    return remember(file) { file.length() to file.lastModified() }.let { (size, modified) ->
+        listOfNotNull(
+            DialogFact(stringResource(R.string.size), size.formatSize()),
+            if (modified > 0) DialogFact(stringResource(R.string.fact_modified), modified.formatDate(context)) else null,
+        )
+    }
+}
 
 /** A point in time as the settings want dates and times shown, e.g. "15.10.2026, 17:30". */
 fun Long.formatDate(context: Context): String {

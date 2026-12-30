@@ -5,6 +5,7 @@ import de.needanapp.needafile.errors.LocalizedException
 import de.needanapp.needafile.remote.BrowserFile
 import de.needanapp.needafile.remote.RemoteFileSystem
 import de.needanapp.needafile.remote.TransferCancelledException
+import de.needanapp.needafile.transfer.SkippedFiles
 import de.needanapp.needafile.transfer.TransferProgress
 import net.sf.sevenzipjbinding.PropID
 import java.io.File
@@ -50,7 +51,7 @@ class ArchiveFileSystem private constructor(
     private fun Entry.toBrowserFile() = BrowserFile(name, "/$path", isDirectory, size, modified)
 
     /** Extracts [items] (folders with their content) into [targetDir]; returns the files and folders created there. */
-    override fun download(items: List<BrowserFile>, targetDir: File, isCancelled: () -> Boolean, onProgress: (TransferProgress) -> Unit): List<File> {
+    override fun download(items: List<BrowserFile>, targetDir: File, skipped: SkippedFiles, isCancelled: () -> Boolean, onProgress: (TransferProgress) -> Unit): List<File> {
         val targets = HashMap<Int, File>()
         val folders = ArrayList<File>()
         val written = items.map { item ->
@@ -61,9 +62,9 @@ class ArchiveFileSystem private constructor(
                 entries.filter { it.path.startsWith(entry.path + "/") }.forEach { inner ->
                     val target = File(top, inner.path.removePrefix(entry.path + "/"))
                     if (inner.isDirectory) folders.add(target)
-                    if (inner.index >= 0) targets[inner.index] = target
+                    if (inner.index >= 0 && "/${inner.path}" !in skipped) targets[inner.index] = target
                 }
-            } else {
+            } else if ("/${entry.path}" !in skipped) {
                 targets[entry.index] = top
             }
             top
@@ -110,7 +111,7 @@ class ArchiveFileSystem private constructor(
     }
 
     /** Extracts the file at [path] into [folder] (e.g. to open it) and returns it. */
-    fun extractFile(path: String, folder: File): File = download(listOf(byPath[normalize(path)]!!.toBrowserFile()), folder, { false }, {}).single()
+    fun extractFile(path: String, folder: File): File = download(listOf(byPath[normalize(path)]!!.toBrowserFile()), folder, SkippedFiles.NONE, { false }, {}).single()
 
     /** Checks [candidate] on the smallest encrypted file, without writing anything that stays. */
     fun isPasswordRight(candidate: String, scratchFolder: File): Boolean {
@@ -128,7 +129,7 @@ class ArchiveFileSystem private constructor(
         }
     }
 
-    override fun upload(items: List<File>, targetDir: String, isCancelled: () -> Boolean, onProgress: (TransferProgress) -> Unit) = throw ReadOnlyArchiveException()
+    override fun upload(items: List<File>, targetDir: String, skipped: SkippedFiles, isCancelled: () -> Boolean, onProgress: (TransferProgress) -> Unit) = throw ReadOnlyArchiveException()
 
     override fun delete(paths: List<String>, onDeleted: (String) -> Unit) = throw ReadOnlyArchiveException()
 

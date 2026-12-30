@@ -6,7 +6,7 @@ import android.content.Context
 import android.os.PersistableBundle
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -167,9 +167,8 @@ fun VaultUnlockPrompt(location: String, onUnlocked: () -> Unit, onCancel: () -> 
         onDismiss = { if (!isBusy) onCancel() },
         confirmEnabled = password.isNotEmpty() && !isBusy,
         icon = Icons.Outlined.EnhancedEncryption,
+        caption = stringResource(R.string.vault_caption, name),
     ) {
-        Text(stringResource(R.string.vault_unlock_message, name))
-        Spacer(Modifier.height(12.dp))
         SecretTextField(
             password,
             {
@@ -185,7 +184,8 @@ fun VaultUnlockPrompt(location: String, onUnlocked: () -> Unit, onCancel: () -> 
             CheckRow(rememberFingerprint, stringResource(R.string.vault_remember_fingerprint)) { rememberFingerprint = it }
         }
         if (isBusy) BusyRow(stringResource(R.string.vault_unlocking))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        // one below the other where they don't fit side by side
+        FlowRow(Modifier.fillMaxWidth()) {
             TextButton(onClick = onForgotPassword, enabled = !isBusy) { Text(stringResource(R.string.vault_forgot_password)) }
             if (hasFingerprint) {
                 TextButton(onClick = ::useFingerprint, enabled = !isBusy) {
@@ -248,6 +248,7 @@ fun CreateVaultDialog(parentPath: String, validateName: (String) -> String?, onC
         onDismiss = { if (!isBusy) onDismiss() },
         confirmEnabled = canCreate,
         icon = Icons.Outlined.EnhancedEncryption,
+        wide = true,
     ) {
         Text(stringResource(R.string.vault_create_message))
         Spacer(Modifier.height(12.dp))
@@ -321,6 +322,7 @@ fun RecoveryKeyDialog(recoveryKey: String, requireConfirmation: Boolean, onDone:
         confirmEnabled = isConfirmed,
         dismissLabel = null,
         icon = Icons.Outlined.Key,
+        wide = true,
     ) {
         Text(stringResource(R.string.vault_recovery_key_message))
         Spacer(Modifier.height(12.dp))
@@ -420,6 +422,7 @@ fun ChangeVaultPasswordDialog(location: String, onChanged: () -> Unit, onDismiss
         onDismiss = { if (!isBusy) onDismiss() },
         confirmEnabled = canChange,
         icon = Icons.Outlined.Password,
+        wide = true,
     ) {
         SecretTextField(oldPassword, { oldPassword = it }, stringResource(R.string.vault_old_password))
         NewPasswordFields(password, repeated, passwordErrors, onPassword = { password = it }, onRepeated = { repeated = it })
@@ -473,6 +476,7 @@ fun ResetVaultPasswordDialog(location: String, onReset: () -> Unit, onDismiss: (
         onDismiss = { if (!isBusy) onDismiss() },
         confirmEnabled = canReset,
         icon = Icons.Outlined.Key,
+        wide = true,
     ) {
         Text(stringResource(R.string.vault_reset_message))
         Spacer(Modifier.height(12.dp))

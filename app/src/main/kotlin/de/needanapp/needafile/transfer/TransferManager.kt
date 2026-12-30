@@ -27,7 +27,6 @@ import de.needanapp.needafile.remote.TransferCancelledException
 import de.needanapp.needafile.remote.getRemoteServerId
 import de.needanapp.needafile.remote.isRemotePath
 import de.needanapp.needafile.remote.joinRemotePath
-import de.needanapp.needafile.settings.config
 import de.needanapp.needafile.vault.VaultSessions
 import de.needanapp.needafile.vault.getVaultLocation
 import de.needanapp.needafile.vault.isVaultPath
@@ -129,6 +128,9 @@ object TransferManager {
     internal var pendingItems: List<FileEntry> = emptyList()
         private set
 
+    /** The files of [pendingItems] that stay as they are at the target. */
+    private var pendingSkipped = SkippedFiles.NONE
+
     /** The packing or unpacking to run instead of a copy of [pendingItems]. */
     private var pendingJob: TransferJob? = null
     private var onJobFinished: ((Throwable?) -> Unit)? = null
@@ -161,9 +163,17 @@ object TransferManager {
 
     /**
      * Starts copying [items] into [targetPath], or moving them with [isMove]; returns false while another copy is still
-     * running. [fromClipboard] when the items are pasted: the clipboard empties once they arrived.
+     * running. [fromClipboard] when the items are pasted: the clipboard empties once they arrived. The [skipped] files
+     * among them aren't copied, or stay where they are.
      */
-    fun start(context: Context, items: List<FileEntry>, targetPath: String, isMove: Boolean = false, fromClipboard: Boolean = false): Boolean {
+    fun start(
+        context: Context,
+        items: List<FileEntry>,
+        targetPath: String,
+        isMove: Boolean = false,
+        fromClipboard: Boolean = false,
+        skipped: SkippedFiles = SkippedFiles.NONE,
+    ): Boolean {
         if (isRunning) {
             return false
         }
@@ -175,6 +185,7 @@ object TransferManager {
             else -> TransferKind.COPY
         }
         pendingItems = items
+        pendingSkipped = skipped
         pendingJob = null
         onJobFinished = null
         resultCount = items.size
@@ -310,6 +321,7 @@ object TransferManager {
             problem = null
             currentProgress = null
             pendingItems = emptyList()
+            pendingSkipped = SkippedFiles.NONE
             pendingJob = null
             onJobFinished = null
             mainHandler.removeCallbacks(speedTicker)
@@ -406,7 +418,7 @@ object TransferManager {
 
     /** Runs the pending copy or job; returns the local files that changed, for the media scan. */
     internal fun runPending(context: Context, onProgress: (TransferProgress) -> Unit): List<File> {
-        val job = pendingJob ?: return copyItems(context, pendingItems, targetPath, onProgress)
+        val job = pendingJob ?: return copyItems(context, pendingItems, targetPath, pendingSkipped, onProgress)
         val result = job.run({ isCancelled }, throttled(onProgress))
         resultCount = result.itemCount
         resultBytes = result.bytes
@@ -439,30 +451,31 @@ object TransferManager {
         context: Context,
         items: List<FileEntry>,
         targetPath: String,
+        skipped: SkippedFiles,
         onProgress: (TransferProgress) -> Unit,
     ): List<File> {
         val sourcePath = items.first().path
         return when {
             !sourcePath.isVirtualPath() && !targetPath.isVirtualPath() -> {
-                LocalCopier.run(items.map { File(it.path) }, File(targetPath), isMove, control, onProgress)
+                LocalCopier.run(items.map { File(it.path) }, File(targetPath), skipped, isMove, control, onProgress)
             }
 
             isMoveOnServer -> {
                 val server = getRemoteFileSystem(context, targetPath)
-                ServerMove.run(server, items.map { it.toBrowserFile() }, targetPath.getVirtualInnerPath(), { isCancelled }, onProgress)
+                ServerMove.run(server, items.map { it.toBrowserFile() }, targetPath.getVirtualInnerPath(), skipped, { isCancelled }, onProgress)
                 emptyList()
             }
 
             !targetPath.isVirtualPath() -> {
                 val source = getRemoteFileSystem(context, sourcePath)
-                val downloaded = download(source, items.map { it.toBrowserFile() }, File(targetPath), onProgress)
-                if (isMove) deleteOriginals(source, items)
+                val downloaded = download(source, items.map { it.toBrowserFile() }, File(targetPath), skipped, onProgress)
+                if (isMove) deleteOriginals(source, items, skipped)
                 downloaded
             }
 
             !sourcePath.isVirtualPath() -> {
-                upload(getRemoteFileSystem(context, targetPath), items.map { File(it.path) }, targetPath.getVirtualInnerPath(), onProgress)
-                if (isMove) deleteOriginals(items) else emptyList()
+                upload(getRemoteFileSystem(context, targetPath), items.map { File(it.path) }, targetPath.getVirtualInnerPath(), skipped, onProgress)
+                if (isMove) deleteOriginals(items, skipped) else emptyList()
             }
 
             else -> {
@@ -472,24 +485,24 @@ object TransferManager {
                 staging.mkdirs()
                 val source = getRemoteFileSystem(context, sourcePath)
                 try {
-                    download(source, items.map { it.toBrowserFile() }, staging, onProgress)
+                    download(source, items.map { it.toBrowserFile() }, staging, skipped, onProgress)
                     val stagedFiles = staging.listFiles()?.toList().orEmpty()
-                    upload(getRemoteFileSystem(context, targetPath), stagedFiles, targetPath.getVirtualInnerPath(), onProgress)
+                    upload(getRemoteFileSystem(context, targetPath), stagedFiles, targetPath.getVirtualInnerPath(), SkippedFiles.NONE, onProgress)
                 } finally {
                     staging.deleteRecursively()
                 }
-                if (isMove) deleteOriginals(source, items)
+                if (isMove) deleteOriginals(source, items, skipped)
                 emptyList()
             }
         }
     }
 
     /** Deletes the server originals of a move, once all of them arrived. */
-    private fun deleteOriginals(source: RemoteFileSystem, items: List<FileEntry>) {
+    private fun deleteOriginals(source: RemoteFileSystem, items: List<FileEntry>, skipped: SkippedFiles) {
         items.forEach { item ->
             if (isCancelled) throw TransferCancelledException()
             try {
-                source.delete(listOf(item.path.getVirtualInnerPath()))
+                skipped.forEachMoved(item.toBrowserFile(), source::listFiles) { source.delete(listOf(it.path)) }
             } catch (e: Exception) {
                 throw LocalizedException(R.string.transfer_move_source_left, item.name, cause = e)
             }
@@ -497,25 +510,25 @@ object TransferManager {
     }
 
     /** Deletes the phone originals of a move, once all of them arrived; returns them for the media scan. */
-    private fun deleteOriginals(items: List<FileEntry>): List<File> = items.map { item ->
+    private fun deleteOriginals(items: List<FileEntry>, skipped: SkippedFiles): List<File> = items.map { item ->
         if (isCancelled) throw TransferCancelledException()
         val file = File(item.path)
-        if (!file.deleteRecursively()) throw LocalizedException(R.string.transfer_move_source_left, item.name)
+        LocalCopier.deleteMoved(file, skipped)
         file
     }
 
-    private fun download(source: RemoteFileSystem, items: List<BrowserFile>, targetDir: File, onProgress: (TransferProgress) -> Unit) =
+    private fun download(source: RemoteFileSystem, items: List<BrowserFile>, targetDir: File, skipped: SkippedFiles, onProgress: (TransferProgress) -> Unit) =
         if (source is ServerFileSystem) {
-            ResumableCopy.download(source, items, targetDir, control, onProgress)
+            ResumableCopy.download(source, items, targetDir, skipped, control, onProgress)
         } else {
-            source.download(items, targetDir, { isCancelled }, onProgress)
+            source.download(items, targetDir, skipped, { isCancelled }, onProgress)
         }
 
-    private fun upload(target: RemoteFileSystem, items: List<File>, targetDir: String, onProgress: (TransferProgress) -> Unit) {
+    private fun upload(target: RemoteFileSystem, items: List<File>, targetDir: String, skipped: SkippedFiles, onProgress: (TransferProgress) -> Unit) {
         if (target is ServerFileSystem) {
-            ResumableCopy.upload(target, items, targetDir, control, onProgress)
+            ResumableCopy.upload(target, items, targetDir, skipped, control, onProgress)
         } else {
-            target.upload(items, targetDir, { isCancelled }, onProgress)
+            target.upload(items, targetDir, skipped, { isCancelled }, onProgress)
         }
     }
 

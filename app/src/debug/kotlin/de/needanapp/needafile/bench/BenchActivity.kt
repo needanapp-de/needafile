@@ -28,6 +28,7 @@ import de.needanapp.needafile.remote.SmbCryptoProvider
 import de.needanapp.needafile.remote.TransferTuning
 import de.needanapp.needafile.security.KnownHosts
 import de.needanapp.needafile.transfer.ResumableCopy
+import de.needanapp.needafile.transfer.SkippedFiles
 import de.needanapp.needafile.transfer.TransferControl
 import de.needanapp.needafile.transfer.TransferPausedException
 import org.bouncycastle.crypto.engines.AESEngine
@@ -298,12 +299,12 @@ class BenchActivity : Activity() {
                 val fs = RemoteConnections.create(this, server) as ServerFileSystem
                 try {
                     val up = PauseOnce(size * 2 / 5)
-                    ResumableCopy.upload(fs, listOf(source), folder, up) { up.done = it.bytesDone }
+                    ResumableCopy.upload(fs, listOf(source), folder, SkippedFiles.NONE, up) { up.done = it.bytesDone }
                     log("[$variant] hoch fertig, Pause bei ${up.pausedAt / MB} MB")
                     val remote = fs.openTransfer().use { connection -> connection.list(folder).first { it.name == source.name } }
                     val target = File(work, "down").apply { deleteRecursively(); mkdirs() }
                     val down = PauseOnce(size / 2)
-                    val written = ResumableCopy.download(fs, listOf(remote), target, down) { down.done = it.bytesDone }
+                    val written = ResumableCopy.download(fs, listOf(remote), target, SkippedFiles.NONE, down) { down.done = it.bytesDone }
                     val actual = sha256(written.single())
                     log("[$variant] runter fertig, Pause bei ${down.pausedAt / MB} MB, Größe ${written.single().length()}: " + if (actual == expected) "OK" else "FALSCH $actual")
                 } finally {
@@ -363,13 +364,13 @@ class BenchActivity : Activity() {
                     val upWatch = ProgressWatch()
                     val downWatch = ProgressWatch()
                     var start = SystemClock.elapsedRealtime()
-                    ResumableCopy.upload(fs, listOf(source), folder, up) { up.done = it.bytesDone; upWatch.see(it) }
+                    ResumableCopy.upload(fs, listOf(source), folder, SkippedFiles.NONE, up) { up.done = it.bytesDone; upWatch.see(it) }
                     val upMs = SystemClock.elapsedRealtime() - start
                     val remote = fs.openTransfer().use { connection -> connection.list(folder).first { it.name == source.name } }
                     val target = File(work, "down").apply { deleteRecursively(); mkdirs() }
                     val down = PauseOnce(if (pause) total / 2 else Long.MAX_VALUE)
                     start = SystemClock.elapsedRealtime()
-                    ResumableCopy.download(fs, listOf(remote), target, down) { down.done = it.bytesDone; downWatch.see(it) }
+                    ResumableCopy.download(fs, listOf(remote), target, SkippedFiles.NONE, down) { down.done = it.bytesDone; downWatch.see(it) }
                     val downMs = SystemClock.elapsedRealtime() - start
                     val copied = File(target, source.name)
                     val wrong = expected.count { (path, hash) -> File(copied, path).let { !it.isFile || sha256(it) != hash } }

@@ -1,0 +1,1 @@
+„Zuletzt geöffnet“ bei den Orten gehört jetzt dir: Das kleine Kreuz nimmt einen einzelnen Ordner aus der Liste, „Leeren“ alle auf einmal. In den Einstellungen unter „Dateien“ lässt sich die Liste ganz abschalten, dann merkt sich needafile keine geöffneten Ordner mehr und löscht die bisherigen. Die Ordner selbst bleiben immer unberührt.

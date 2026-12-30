@@ -49,7 +49,9 @@ import de.needanapp.needafile.root.RootShell
 import de.needanapp.needafile.settings.config
 import de.needanapp.needafile.system.LauncherIcon
 import de.needanapp.needafile.transfer.DeleteJob
+import de.needanapp.needafile.transfer.SkippedFiles
 import de.needanapp.needafile.transfer.TransferClipboard
+import de.needanapp.needafile.transfer.TransferConflict
 import de.needanapp.needafile.transfer.TransferJob
 import de.needanapp.needafile.transfer.TransferKind
 import de.needanapp.needafile.transfer.TransferManager
@@ -213,7 +215,7 @@ class FileOperations(
                 } else {
                     val cacheFolder = File(activity.externalCacheDir ?: activity.cacheDir, REMOTE_FILES_CACHE_FOLDER)
                     cacheFolder.mkdirs()
-                    TransferManager.getRemoteFileSystem(activity, item.path).download(listOf(item.toBrowserFile()), cacheFolder, isCancelled, onProgress).first()
+                    TransferManager.getRemoteFileSystem(activity, item.path).download(listOf(item.toBrowserFile()), cacheFolder, SkippedFiles.NONE, isCancelled, onProgress).first()
                 }
                 activity.runOnUiThread {
                     fetch.finish()
@@ -415,7 +417,7 @@ class FileOperations(
     }
 
     /**
-     * Asks whether to overwrite items whose names [existingNames] already holds, then copies (or moves, [isMove]) in
+     * Asks what to do with items whose names [existingNames] already holds, then copies (or moves, [isMove]) in
      * the background; [onStarted] runs once it is on its way.
      */
     private fun transferWithConflicts(
@@ -430,9 +432,9 @@ class FileOperations(
         if (conflicts.isEmpty()) {
             transfer(items, targetPath, isMove, fromClipboard, onStarted)
         } else {
-            requestDialog(FileDialog.TransferConflict(conflicts.map { it.name }) { overwrite ->
-                transfer(if (overwrite) items else items - conflicts.toSet(), targetPath, isMove, fromClipboard, onStarted)
-            })
+            requestDialog(FileDialog.TransferConflict(TransferConflict(items, conflicts, targetPath, isMove) { chosen, skipped ->
+                transfer(chosen, targetPath, isMove, fromClipboard, onStarted, skipped)
+            }))
         }
     }
 
@@ -474,7 +476,7 @@ class FileOperations(
     }
 
     /** Copies where at least one side is a server or archive, in the background with progress in the paste bar. */
-    private fun transfer(items: List<FileEntry>, targetPath: String, isMove: Boolean, fromClipboard: Boolean, onStarted: () -> Unit) {
+    private fun transfer(items: List<FileEntry>, targetPath: String, isMove: Boolean, fromClipboard: Boolean, onStarted: () -> Unit, skipped: SkippedFiles = SkippedFiles.NONE) {
         if (items.isEmpty()) {
             // everything was left out, the paste is done
             if (fromClipboard) TransferClipboard.clear()
@@ -482,7 +484,7 @@ class FileOperations(
         }
         // without the permission the copy still runs, just without its progress notification
         activity.withNotificationPermission {
-            if (TransferManager.start(activity.applicationContext, items, targetPath, isMove, fromClipboard)) {
+            if (TransferManager.start(activity.applicationContext, items, targetPath, isMove, fromClipboard, skipped)) {
                 onStarted()
             } else {
                 activity.toast(R.string.transfer_already_running)

@@ -24,7 +24,6 @@
     <!-- Entsperren -->
     <string name="vault_unlock">Entsperren</string>
     <string name="vault_unlock_title">Tresor entsperren</string>
-    <string name="vault_unlock_message">„%s“ ist ein Cryptomator-Tresor. Zum Öffnen das Passwort eingeben.</string>
     <string name="vault_unlocking">Wird entsperrt…</string>
     <string name="vault_changing_password">Passwort wird geändert…</string>
     <string name="vault_resetting_password">Passwort wird zurückgesetzt…</string>

@@ -10,6 +10,7 @@ import de.needanapp.needafile.remote.getRemoteServerId
 import de.needanapp.needafile.remote.getRemoteServerPath
 import de.needanapp.needafile.remote.isRemotePath
 import de.needanapp.needafile.remote.joinRemotePath
+import de.needanapp.needafile.transfer.SkippedFiles
 import java.io.File
 import java.security.MessageDigest
 
@@ -123,7 +124,7 @@ object ArchiveSessions {
         val firstName = ArchiveVolumes.firstVolumeName(selectedName)?.takeIf { it.lowercase() in siblings } ?: selectedName
         val parts = ArchiveVolumes.volumeNames(firstName) { it.lowercase() in siblings }
             .map { siblings[it.lowercase()] ?: BrowserFile(it, joinRemotePath(parentPath, it), false, 0, 0) }
-        server.download(parts, folder, { false }, {})
+        server.download(parts, folder, SkippedFiles.NONE, { false }, {})
         return File(folder, parts.first().name)
     }
 

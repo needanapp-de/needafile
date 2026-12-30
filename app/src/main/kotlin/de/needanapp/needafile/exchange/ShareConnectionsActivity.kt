@@ -102,6 +102,7 @@ private fun ShareConnectionsDialog(onShare: (List<SharedConnection>) -> Unit, on
         onDismiss = onCancel,
         confirmEnabled = chosen.isNotEmpty(),
         icon = Icons.Outlined.Dns,
+        wide = true,
     ) {
         shown.forEach { choice ->
             ChoiceRow(choice, isChosen = choice in chosen) { checked ->

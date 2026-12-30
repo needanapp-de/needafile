@@ -396,6 +396,7 @@ private fun TextEditorScreen(activity: BaseActivity, uri: Uri, mimeType: String?
             icon = Icons.Outlined.EditNote,
             confirmIcon = Icons.Outlined.Save,
             extraIcon = Icons.Outlined.Delete,
+            caption = source?.name,
         ) {
             Text(stringResource(R.string.editor_unsaved_message))
         }

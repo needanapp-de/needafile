@@ -10,7 +10,7 @@ import java.io.IOException
 
 /**
  * Copies and moves on the phone itself: internal storage, SD cards and USB drives. Files already in the target are
- * replaced and folders merged, whatever should be kept was left out before. Moving within one volume only renames,
+ * replaced and folders merged; whatever should be kept was left out before or is among the skipped files. Moving within one volume only renames,
  * which is instant even for big files; otherwise the items are copied and the originals deleted once all arrived.
  */
 internal object LocalCopier {
@@ -21,6 +21,7 @@ internal object LocalCopier {
     fun run(
         items: List<File>,
         targetDir: File,
+        skipped: SkippedFiles,
         isMove: Boolean,
         control: TransferControl,
         onProgress: (TransferProgress) -> Unit,
@@ -31,7 +32,7 @@ internal object LocalCopier {
             control.checkpoint()
             val target = File(targetDir, item.name)
             checkKinds(item, target)
-            if (isMove && moveByRenaming(item, target)) {
+            if (isMove && moveByRenaming(item, target, skipped)) {
                 changed.add(target)
                 changed.add(item)
             } else {
@@ -41,7 +42,7 @@ internal object LocalCopier {
         if (toCopy.isEmpty()) return changed
 
         val jobs = ArrayList<Job>()
-        toCopy.forEach { collectJobs(it, File(targetDir, it.name), jobs, control) }
+        toCopy.forEach { collectJobs(it, File(targetDir, it.name), skipped, jobs, control) }
         copyFiles(jobs, sync = isMove, control, onProgress)
         toCopy.forEach { changed.add(File(targetDir, it.name)) }
 
@@ -49,11 +50,18 @@ internal object LocalCopier {
             // only now that everything arrived, so a failed or cancelled move leaves all originals in place
             toCopy.forEach { item ->
                 control.checkpoint()
-                if (!item.deleteRecursively()) throw LocalizedException(R.string.transfer_move_source_left, item.name)
+                deleteMoved(item, skipped)
                 changed.add(item)
             }
         }
         return changed
+    }
+
+    /** Deletes the original [item] of a move but for the [skipped] files in it. */
+    fun deleteMoved(item: File, skipped: SkippedFiles) {
+        skipped.forEachMoved(item.toBrowserFile(), { File(it).listFiles().orEmpty().map(File::toBrowserFile) }) { moved ->
+            if (!File(moved.path).deleteRecursively()) throw LocalizedException(R.string.transfer_move_source_left, item.name)
+        }
     }
 
     /** A file can't replace a folder or the other way round; that would throw away a whole folder by surprise. */
@@ -67,15 +75,16 @@ internal object LocalCopier {
      * Moves [source] to [target] by renaming, merging into a folder that is already there. False if that isn't possible,
      * e.g. between two volumes; what was already moved stays moved then and the rest gets copied.
      */
-    private fun moveByRenaming(source: File, target: File): Boolean {
+    private fun moveByRenaming(source: File, target: File, skipped: SkippedFiles): Boolean {
+        if (source.path in skipped) return true
         if (source.isDirectory && target.isDirectory) {
             val children = source.listFiles() ?: return false
             // stops at a file / folder clash, copying the rest then reports it
             val allMoved = children.all { child ->
                 val childTarget = File(target, child.name)
-                !(childTarget.exists() && childTarget.isDirectory != child.isDirectory) && moveByRenaming(child, childTarget)
+                !(childTarget.exists() && childTarget.isDirectory != child.isDirectory) && moveByRenaming(child, childTarget, skipped)
             }
-            return allMoved && source.delete()
+            return allMoved && (skipped.isIn(source.path) || source.delete())
         }
 
         if (target.isFile && !target.delete()) return false
@@ -83,14 +92,14 @@ internal object LocalCopier {
         return source.renameTo(target)
     }
 
-    private fun collectJobs(source: File, target: File, jobs: MutableList<Job>, control: TransferControl) {
+    private fun collectJobs(source: File, target: File, skipped: SkippedFiles, jobs: MutableList<Job>, control: TransferControl) {
         control.checkpoint()
         if (source.isDirectory) {
             checkKinds(source, target)
-            source.listFiles()?.forEach { collectJobs(it, File(target, it.name), jobs, control) }
+            source.listFiles()?.forEach { collectJobs(it, File(target, it.name), skipped, jobs, control) }
             // empty folders are copied too
             if (source.list().isNullOrEmpty()) jobs.add(Job(source, target))
-        } else {
+        } else if (source.path !in skipped) {
             checkKinds(source, target)
             jobs.add(Job(source, target))
         }

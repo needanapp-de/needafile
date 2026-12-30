@@ -1,5 +1,6 @@
 package de.needanapp.needafile.remote
 
+import de.needanapp.needafile.transfer.SkippedFiles
 import de.needanapp.needafile.transfer.TransferProgress
 import java.io.File
 import java.io.IOException
@@ -18,19 +19,21 @@ interface RemoteFileSystem {
 
     /**
      * Copies the remote [items] (folders recursively) into the local folder [targetDir], overwriting
-     * existing files. Returns the local files that were written.
+     * existing files and leaving out the [skipped] ones. Returns the local files that were written.
      */
     fun download(
         items: List<BrowserFile>,
         targetDir: File,
+        skipped: SkippedFiles,
         isCancelled: () -> Boolean,
         onProgress: (TransferProgress) -> Unit,
     ): List<File>
 
-    /** Copies the local [items] (folders recursively) into the remote folder [targetDir], overwriting existing files. */
+    /** Copies the local [items] (folders recursively) into the remote folder [targetDir], overwriting existing files but for the [skipped] ones. */
     fun upload(
         items: List<File>,
         targetDir: String,
+        skipped: SkippedFiles,
         isCancelled: () -> Boolean,
         onProgress: (TransferProgress) -> Unit,
     )

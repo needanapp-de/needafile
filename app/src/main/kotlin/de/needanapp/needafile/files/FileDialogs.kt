@@ -21,7 +21,11 @@ import androidx.compose.material.icons.outlined.Tab
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -30,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import de.needanapp.design.components.ActionTile
 import de.needanapp.design.components.CardSpacing
 import de.needanapp.design.components.ConfirmDialog
+import de.needanapp.design.components.DialogFact
 import de.needanapp.design.components.MarqueeText
 import de.needanapp.design.components.OptionsSheet
 import de.needanapp.design.components.PillAction
@@ -45,14 +50,24 @@ import de.needanapp.needafile.base.BaseActivity
 import de.needanapp.needafile.core.ANY_MIME_TYPE
 import de.needanapp.needafile.core.FileEntry
 import de.needanapp.needafile.core.Sorting
+import de.needanapp.needafile.core.formatCount
+import de.needanapp.needafile.core.formatDate
+import de.needanapp.needafile.core.formatSize
+import de.needanapp.needafile.core.getAvailableStorageB
+import de.needanapp.needafile.core.getParentPath
+import de.needanapp.needafile.core.needsRoot
 import de.needanapp.needafile.core.openFile
 import de.needanapp.needafile.remote.isRemotePath
+import de.needanapp.needafile.transfer.DeletionCount
 import de.needanapp.needafile.transfer.TransferConflictPrompt
 import de.needanapp.needafile.vault.ChangeVaultPasswordDialog
 import de.needanapp.needafile.vault.CreateVaultDialog
 import de.needanapp.needafile.vault.ResetVaultPasswordDialog
 import de.needanapp.needafile.vault.ShowRecoveryKeyDialog
 import de.needanapp.needafile.vault.vaultRootPath
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 
 /** The sheets and dialogs of the file browser; the screen shows the one that is requested. */
 sealed interface FileDialog {
@@ -76,8 +91,8 @@ sealed interface FileDialog {
     /** A file being decrypted, downloaded or extracted before it opens. */
     data class Fetching(val fetch: FetchProgress) : FileDialog
 
-    /** Items to paste already exist in the target folder: overwrite or skip them. */
-    data class TransferConflict(val names: List<String>, val onDecision: (overwrite: Boolean) -> Unit) : FileDialog
+    /** Items to copy already exist in the target folder: overwrite them, all or those of another size, or skip them. */
+    data class TransferConflict(val conflict: de.needanapp.needafile.transfer.TransferConflict) : FileDialog
     data class PickFolder(val pick: FolderPick) : FileDialog
 
     /** A new Cryptomator vault in the open folder. */
@@ -101,10 +116,10 @@ fun FileDialogHost(
         null -> Unit
         FileDialog.Options -> FolderOptionsSheet(model, onDismiss, show)
         FileDialog.Create -> CreateSheet(model, onDismiss, show, onAddServer)
-        is FileDialog.NewItem -> NewItemDialog(dialog.isFolder, dialog.parentPath ?: model.currentPath, operations, onDismiss)
-        is FileDialog.Rename -> RenameDialog(dialog.item, operations, onDismiss)
+        is FileDialog.NewItem -> NewItemDialog(dialog.isFolder, dialog.parentPath ?: model.currentPath, model, operations, onDismiss)
+        is FileDialog.Rename -> RenameDialog(dialog.item, model, operations, onDismiss)
         is FileDialog.RenameMany -> RenameManySheet(dialog.items, operations, onDismiss)
-        is FileDialog.Delete -> DeleteDialog(dialog.items, operations, onDismiss)
+        is FileDialog.Delete -> DeleteDialog(dialog.items, model, operations, onDismiss)
         is FileDialog.OpenAs -> OpenAsSheet(dialog.path, onDismiss)
         is FileDialog.Info -> Unit
         is FileDialog.Compress -> CompressSheet(dialog.items, onDismiss, dialog.onCompress)
@@ -122,7 +137,7 @@ fun FileDialogHost(
         )
 
         is FileDialog.Fetching -> FetchDialog(dialog.fetch, onDismiss)
-        is FileDialog.TransferConflict -> TransferConflictPrompt(dialog.names, dialog.onDecision, onDismiss)
+        is FileDialog.TransferConflict -> TransferConflictPrompt(dialog.conflict, model.placeTrail(dialog.conflict.targetPath), onDismiss)
         is FileDialog.PickFolder -> FolderPickerSheet(dialog.pick, onDismiss)
         is FileDialog.CreateVault -> {
             val parent = dialog.parentPath
@@ -277,7 +292,7 @@ private fun CreateSheet(model: FileBrowserModel, onDismiss: () -> Unit, show: (F
 }
 
 @Composable
-private fun NewItemDialog(isFolder: Boolean, parent: String, operations: FileOperations, onDismiss: () -> Unit) {
+private fun NewItemDialog(isFolder: Boolean, parent: String, model: FileBrowserModel, operations: FileOperations, onDismiss: () -> Unit) {
     TextInputDialog(
         title = stringResource(if (isFolder) R.string.create_new_folder else R.string.create_new_file_title),
         label = stringResource(if (isFolder) R.string.folder_name else R.string.filename),
@@ -287,11 +302,13 @@ private fun NewItemDialog(isFolder: Boolean, parent: String, operations: FileOpe
         onDismiss = onDismiss,
         validate = { operations.validateNewName(parent, it) },
         icon = if (isFolder) Icons.Outlined.CreateNewFolder else Icons.Outlined.NoteAdd,
+        caption = model.placeTrail(parent),
+        facts = { name -> nameFacts(name, isFree = operations.validateNewName(parent, name) == null) },
     )
 }
 
 @Composable
-private fun RenameDialog(item: FileEntry, operations: FileOperations, onDismiss: () -> Unit) {
+private fun RenameDialog(item: FileEntry, model: FileBrowserModel, operations: FileOperations, onDismiss: () -> Unit) {
     val parent = item.path.substringBeforeLast('/')
     val extensionStart = item.name.lastIndexOf('.').takeIf { !item.isDirectory && it > 0 } ?: item.name.length
     TextInputDialog(
@@ -304,24 +321,67 @@ private fun RenameDialog(item: FileEntry, operations: FileOperations, onDismiss:
         validate = { operations.validateNewName(parent, it, currentName = item.name) },
         selectUntil = extensionStart,
         icon = Icons.Outlined.DriveFileRenameOutline,
+        caption = listOfNotNull(if (item.isDirectory) null else item.size.formatSize(), model.placeTrail(parent)).joinToString("\n"),
+        facts = { name -> nameFacts(name, isFree = name.trim() != item.name && operations.validateNewName(parent, name, item.name) == null) },
     )
 }
 
+/** What is told about a [name] while it is typed: how much of the longest possible name it takes, and that it is free. */
 @Composable
-private fun DeleteDialog(items: List<FileEntry>, operations: FileOperations, onDismiss: () -> Unit) {
-    val what = if (items.size == 1) {
-        stringResource(R.string.quoted_name, items.first().name)
-    } else {
-        pluralStringResource(R.plurals.delete_items, items.size, items.size)
+private fun nameFacts(name: String, isFree: Boolean): List<DialogFact> {
+    val bytes = name.trim().toByteArray().size
+    if (bytes == 0) return emptyList()
+    return listOfNotNull(
+        DialogFact(stringResource(R.string.fact_name_length), stringResource(R.string.fact_name_length_value, bytes, MAX_NAME_BYTES), isWarning = bytes > MAX_NAME_BYTES),
+        // a name that can't be used is told below the field
+        if (isFree) DialogFact(stringResource(R.string.fact_name), stringResource(R.string.fact_name_free)) else null,
+    )
+}
+
+/** The longest name the phone's storage takes. */
+private const val MAX_NAME_BYTES = 255
+
+@Composable
+private fun DeleteDialog(items: List<FileEntry>, model: FileBrowserModel, operations: FileOperations, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val first = items.first()
+    val isSingle = items.size == 1
+    val isOnPhone = !first.path.isVirtualPath()
+    // what root reaches the app itself can't count
+    val canCount = !isOnPhone || !context.needsRoot(first.path)
+    val counting by produceState<Result<DeletionCount>?>(null, items) {
+        if (canCount) value = withContext(Dispatchers.IO) { runCatching { DeletionCount.of(context, items) { !isActive } } }
+    }
+    val count = counting?.getOrNull()
+    // the lines are there from the start, so the dialog doesn't grow under the finger
+    val pending = stringResource(if (counting == null) R.string.fact_pending else R.string.fact_unknown)
+    val free = remember(items) { if (isOnPhone && canCount) first.path.getParentPath().getAvailableStorageB() else -1L }
+    val facts = buildList {
+        if (canCount) {
+            if (items.any { it.isDirectory }) {
+                add(DialogFact(stringResource(R.string.fact_folders), count?.folders?.formatCount() ?: pending))
+                add(DialogFact(stringResource(R.string.fact_files), count?.files?.formatCount() ?: pending))
+            }
+            add(DialogFact(stringResource(R.string.size), count?.bytes?.formatSize() ?: pending))
+        }
+        if (isSingle && first.modified > 0) add(DialogFact(stringResource(R.string.fact_modified), first.modified.formatDate(context)))
+        if (free >= 0) add(DialogFact(stringResource(R.string.fact_free_after), count?.let { (free + it.bytes).formatSize() } ?: pending))
+        add(DialogFact(stringResource(R.string.fact_reversible), stringResource(R.string.fact_no), isWarning = true))
     }
     ConfirmDialog(
-        title = stringResource(R.string.delete),
-        message = stringResource(R.string.deletion_confirmation, what),
+        title = when {
+            !isSingle -> stringResource(R.string.deletion_confirmation, pluralStringResource(R.plurals.delete_items, items.size, items.size))
+            first.isDirectory -> stringResource(R.string.delete_folder_question)
+            else -> stringResource(R.string.delete_file_question)
+        },
+        message = null,
         confirmLabel = stringResource(R.string.delete),
         onConfirm = { operations.delete(items) },
         onDismiss = onDismiss,
         isDestructive = true,
         icon = Icons.Outlined.Delete,
+        caption = if (isSingle) first.name else model.placeTrail(first.parentPath),
+        facts = facts,
     )
 }
 

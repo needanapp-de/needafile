@@ -144,9 +144,12 @@ class Config(private val context: Context) {
 
     var activeFileTab by number(SettingKeys.ACTIVE_TAB, 0)
 
+    /** Whether folders opened are noted and shown among the places; without it nothing is kept. */
+    var keepRecentFolders by flag(SettingKeys.KEEP_RECENT_FOLDERS, true)
+
     /** Folders opened lately, newest first; the file browser never records one inside a vault. */
     var recentFolders: List<RecentFolder>
-        get() = runCatching {
+        get() = if (!keepRecentFolders) emptyList() else runCatching {
             val array = JSONArray(prefs.getString(SettingKeys.RECENT_FOLDERS, "[]"))
             List(array.length()) { array.getJSONObject(it).let { entry -> RecentFolder(entry.getString("path"), entry.getLong("time")) } }
         }.getOrDefault(emptyList())
@@ -311,6 +314,7 @@ object SettingKeys {
     const val TABS = "places.tabs"
     const val ACTIVE_TAB = "places.active_tab"
     const val RECENT_FOLDERS = "places.recent"
+    const val KEEP_RECENT_FOLDERS = "places.keep_recent"
     const val BACK_TWICE = "behavior.back_twice"
     const val ONBOARDING_DONE = "onboarding.done"
     const val SWIPE_PAGES = "behavior.swipe_pages"

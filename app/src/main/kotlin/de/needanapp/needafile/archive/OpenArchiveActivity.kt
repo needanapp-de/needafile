@@ -76,6 +76,7 @@ import de.needanapp.needafile.permissions.withStorageAccess
 import de.needanapp.needafile.remote.TransferCancelledException
 import de.needanapp.needafile.settings.config
 import de.needanapp.needafile.theme.setThemedContent
+import de.needanapp.needafile.transfer.SkippedFiles
 import de.needanapp.needafile.transfer.TransferManager.toBrowserFile
 import de.needanapp.needafile.viewer.Viewers
 import java.io.File
@@ -236,7 +237,7 @@ private fun OpenArchiveScreen(activity: BaseActivity, uri: Uri, mimeType: String
                 runCatching {
                     val cacheFolder = File(activity.externalCacheDir ?: activity.cacheDir, OPENED_FILES_FOLDER).apply { mkdirs() }
                     ArchiveSessions.get(activity, item.path.getArchiveLocation())
-                        .download(listOf(item.toBrowserFile()), cacheFolder, { progress.isCancelled }) { done -> activity.runOnUiThread { progress.update(done) } }
+                        .download(listOf(item.toBrowserFile()), cacheFolder, SkippedFiles.NONE, { progress.isCancelled }) { done -> activity.runOnUiThread { progress.update(done) } }
                         .first()
                 }
             }

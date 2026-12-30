@@ -24,7 +24,6 @@
     <!-- unlocking -->
     <string name="vault_unlock">Unlock</string>
     <string name="vault_unlock_title">Unlock vault</string>
-    <string name="vault_unlock_message">\"%s\" is a Cryptomator vault. Enter its password to open it.</string>
     <string name="vault_unlocking">Unlocking…</string>
     <string name="vault_changing_password">Changing the password…</string>
     <string name="vault_resetting_password">Resetting the password…</string>

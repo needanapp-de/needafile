@@ -8,6 +8,7 @@ import de.needanapp.needafile.remote.BrowserFile
 import de.needanapp.needafile.remote.RemoteFileSystem
 import de.needanapp.needafile.remote.TransferCancelledException
 import de.needanapp.needafile.remote.joinRemotePath
+import de.needanapp.needafile.transfer.SkippedFiles
 import de.needanapp.needafile.transfer.TransferProgress
 import org.cryptomator.cryptolib.api.AuthenticationFailedException
 import org.cryptomator.cryptolib.api.Cryptor
@@ -109,7 +110,7 @@ class VaultFileSystem(private val storage: VaultStorage, opened: OpenedVault) : 
      * Decrypts [items] (folders with their content) into [targetDir], replacing what is there; returns the files and
      * folders written at the top.
      */
-    override fun download(items: List<BrowserFile>, targetDir: File, isCancelled: () -> Boolean, onProgress: (TransferProgress) -> Unit): List<File> {
+    override fun download(items: List<BrowserFile>, targetDir: File, skipped: SkippedFiles, isCancelled: () -> Boolean, onProgress: (TransferProgress) -> Unit): List<File> {
         val files = ArrayList<Pair<BrowserFile, File>>()
         val createdFolders = ArrayList<File>()
         fun collect(item: BrowserFile, target: File) {
@@ -117,7 +118,7 @@ class VaultFileSystem(private val storage: VaultStorage, opened: OpenedVault) : 
             if (item.isDirectory) {
                 createdFolders.add(target)
                 listFiles(item.path).forEach { collect(it, File(target, it.name)) }
-            } else {
+            } else if (item.path !in skipped) {
                 files.add(item to target)
             }
         }
@@ -169,22 +170,23 @@ class VaultFileSystem(private val storage: VaultStorage, opened: OpenedVault) : 
     // region writing
 
     /** Encrypts the phone's [items] (folders with their content) into [targetDir]; files already there are replaced. */
-    override fun upload(items: List<File>, targetDir: String, isCancelled: () -> Boolean, onProgress: (TransferProgress) -> Unit) {
-        val files = items.flatMap { it.walkTopDown().filter { file -> file.isFile }.toList() }
+    override fun upload(items: List<File>, targetDir: String, skipped: SkippedFiles, isCancelled: () -> Boolean, onProgress: (TransferProgress) -> Unit) {
+        val files = items.flatMap { it.walkTopDown().filter { file -> file.isFile && file.path !in skipped }.toList() }
         val progress = ProgressCounter(files.size, files.sumOf { it.length() }, onProgress)
-        uploadInto(items, resolveDir(normalize(targetDir)), isCancelled, progress)
+        uploadInto(items, resolveDir(normalize(targetDir)), skipped, isCancelled, progress)
     }
 
-    private fun uploadInto(items: List<File>, dir: CipherDir, isCancelled: () -> Boolean, progress: ProgressCounter) {
+    private fun uploadInto(items: List<File>, dir: CipherDir, skipped: SkippedFiles, isCancelled: () -> Boolean, progress: ProgressCounter) {
         val present = storage.list(dir.path).orEmpty().associateBy { it.name }
         items.forEach { item ->
             if (isCancelled()) throw TransferCancelledException()
+            if (item.path in skipped) return@forEach
             val node = Node(dir, composed(item.name))
             val existing = present[node.storedName]?.let { kindOf(node, it) }
             if (item.isDirectory) {
                 if (existing == Kind.FILE) throw LocalizedException(R.string.transfer_kind_conflict, item.name)
                 val childDir = if (existing == Kind.FOLDER) readDir(node) else createFolderNode(node)
-                uploadInto(item.listFiles()?.toList().orEmpty(), childDir, isCancelled, progress)
+                uploadInto(item.listFiles()?.toList().orEmpty(), childDir, skipped, isCancelled, progress)
             } else {
                 if (existing == Kind.FOLDER) throw LocalizedException(R.string.transfer_kind_conflict, item.name)
                 progress.startFile(item.name)

@@ -4,21 +4,31 @@ import android.os.StatFs
 import android.text.format.DateUtils
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ClearAll
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -27,6 +37,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.needanapp.design.components.ActionTile
@@ -155,6 +166,8 @@ fun PlacesPage(
         }
         if (recent.isNotEmpty()) {
             item(key = "recent") {
+                // each can be taken off the list, which takes room beside its name
+                val columns = (groupWidth.value / density.fontScale / (MIN_TILE_WIDTH + REMOVE_SPACE.value)).toInt().coerceIn(1, MAX_COLUMNS)
                 val places = recent.map { folder ->
                     val crumbs = model.breadcrumbs(folder.path)
                     Place(
@@ -162,16 +175,44 @@ fun PlacesPage(
                         // where it lies, and below that when it was opened
                         crumbs.dropLast(1).joinToString(PATH_SEPARATOR) { it.first } + "\n" + recentTime(folder.time, now),
                         Icons.Outlined.Folder,
+                        onRemove = { model.forgetRecent(folder.path) },
                     ) { model.openPlace(folder.path) }
                 }
-                PlaceGroup(stringResource(R.string.places_recent), places, mostColumns, groupWidth, groupSpacing)
+                val action = TileCardAction(stringResource(R.string.places_recent_clear), Icons.Outlined.ClearAll, model::forgetAllRecent)
+                PlaceGroup(stringResource(R.string.places_recent), places, columns, groupWidth - REMOVE_SPACE * columns, groupSpacing, action)
             }
         }
     }
 }
 
-/** One place as a tile: its name, a line about it, its icon, how full it is (storages only) and what tapping does. */
-private class Place(val title: String, val summary: String?, val icon: ImageVector, val fill: Float? = null, val onClick: () -> Unit)
+/**
+ * One place as a tile: its name, a line about it, its icon, how full it is (storages only), what takes it off the list
+ * (folders opened lately only) and what tapping does.
+ */
+private class Place(
+    val title: String,
+    val summary: String?,
+    val icon: ImageVector,
+    val fill: Float? = null,
+    val onRemove: (() -> Unit)? = null,
+    val onClick: () -> Unit,
+)
+
+/** The small cross at the end of a tile that takes [name] off the list. */
+@Composable
+private fun RemoveButton(name: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(REMOVE_BUTTON).clip(CircleShape).clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            Icons.Outlined.Close,
+            contentDescription = stringResource(R.string.places_recent_remove, name),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp),
+        )
+    }
+}
 
 /** A group of places as small tiles, as many to a line as their names allow without breaking a word, at most [mostColumns]. */
 @Composable
@@ -197,6 +238,7 @@ private fun PlaceGroup(
                             place.icon,
                             summary = place.summary,
                             inline = true,
+                            trailing = place.onRemove?.let { remove -> { RemoveButton(place.title, remove) } },
                             fill = place.fill,
                             compact = true,
                         )
@@ -267,5 +309,9 @@ fun placeSubtitle(model: FileBrowserModel, path: String): String? {
 
 private const val MIN_TILE_WIDTH = 120f
 private val GROUP_MARGIN = 16.dp
+private val REMOVE_BUTTON = 36.dp
+
+/** What the cross takes of a tile's width, with the gap before it. */
+private val REMOVE_SPACE = REMOVE_BUTTON + 8.dp
 private const val MAX_COLUMNS = 4
 private const val PATH_SEPARATOR = " › "

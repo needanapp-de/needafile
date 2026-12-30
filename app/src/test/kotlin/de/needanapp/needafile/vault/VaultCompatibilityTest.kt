@@ -2,6 +2,7 @@ package de.needanapp.needafile.vault
 
 import de.needanapp.needafile.R
 import de.needanapp.needafile.remote.BrowserFile
+import de.needanapp.needafile.transfer.SkippedFiles
 import org.cryptomator.cryptofs.CryptoFileSystemProperties
 import org.cryptomator.cryptofs.CryptoFileSystemProvider
 import org.cryptomator.cryptolib.api.CryptorProvider
@@ -61,17 +62,17 @@ class VaultCompatibilityTest {
 
         vault.createFolder("/", "Ordner")
         vault.createFolder("/Ordner", longFolder)
-        vault.upload(listOf(small, big, empty, long, tree, chunks), "/", { false }, {})
+        vault.upload(listOf(small, big, empty, long, tree, chunks), "/", SkippedFiles.NONE, { false }, {})
         assertEquals(0L, vault.listFiles("/").first { it.name == "leer.dat" }.size)
         assertEquals(chunks.length(), vault.listFiles("/").first { it.name == "block.bin" }.size)
-        vault.upload(listOf(small), "/Ordner/$longFolder", { false }, {})
+        vault.upload(listOf(small), "/Ordner/$longFolder", SkippedFiles.NONE, { false }, {})
         // renaming and moving, also between short and long names
         vault.move("/klein.txt", "/Ordner/umbenannt.txt")
         vault.move("/$longName", "/Ordner/kurz.txt")
         vault.move("/leer.dat", "/Ordner/$longName")
         vault.move("/Baum", "/Ordner/$longFolder/Baum")
         vault.createFolder("/", "weg")
-        vault.upload(listOf(small), "/weg", { false }, {})
+        vault.upload(listOf(small), "/weg", SkippedFiles.NONE, { false }, {})
         vault.delete(listOf("/weg"))
 
         withCryptofs(folder.toPath()) { root ->
@@ -121,7 +122,7 @@ class VaultCompatibilityTest {
         assertEquals(300_000L, vault.listFiles("/").first { it.name == "bild.jpg" }.size)
         assertEquals(listOf(longName), vault.listFiles("/A/B/$longFolder").map { it.name })
         val out = temp.newFolder("raus")
-        val files = vault.download(vault.listFiles("/"), out, { false }, {})
+        val files = vault.download(vault.listFiles("/"), out, SkippedFiles.NONE, { false }, {})
         assertEquals(3, files.size)
         assertArrayEquals(bigContent, File(out, "bild.jpg").readBytes())
         assertEquals("lang", File(out, "A/B/$longFolder/$longName").readText())
@@ -131,7 +132,7 @@ class VaultCompatibilityTest {
         vault.move("/notiz.txt", "/A/B/notiz-verschoben.txt")
         vault.move("/A/B/$longFolder", "/Kurz")
         vault.delete(listOf("/bild.jpg"))
-        vault.upload(listOf(File(out, "bild.jpg")), "/Kurz", { false }, {})
+        vault.upload(listOf(File(out, "bild.jpg")), "/Kurz", SkippedFiles.NONE, { false }, {})
         vault.close()
         withCryptofs(folder.toPath(), scheme) { root ->
             assertEquals(setOf("A", "Kurz"), names(root))
@@ -236,6 +237,30 @@ class VaultCompatibilityTest {
     }
 
     @Test
+    fun skippedFilesStayAsTheyAre() {
+        val folder = temp.newFolder("auslassen")
+        val vault = VaultFileSystem(LocalVaultStorage(folder), VaultAccess.create(LocalVaultStorage(folder), PASSWORD).first)
+        fun tree(name: String, text: String) = File(temp.newFolder(name), "Album").apply {
+            File(this, "tief").mkdirs()
+            File(this, "gleich.txt").writeText(text)
+            File(this, "tief/neu.txt").writeText(text)
+        }
+        vault.upload(listOf(tree("erst", "alt")), "/", SkippedFiles.NONE, { false }, {})
+        val second = tree("dann", "neu")
+        vault.upload(listOf(second), "/", SkippedFiles(setOf(File(second, "gleich.txt").path)), { false }, {})
+
+        val out = temp.newFolder("heraus")
+        vault.download(vault.listFiles("/"), out, SkippedFiles.NONE, { false }, {})
+        assertEquals("alt", File(out, "Album/gleich.txt").readText())
+        assertEquals("neu", File(out, "Album/tief/neu.txt").readText())
+
+        val part = temp.newFolder("teil")
+        vault.download(vault.listFiles("/"), part, SkippedFiles(setOf("/Album/tief/neu.txt")), { false }, {})
+        assertTrue(File(part, "Album/gleich.txt").exists())
+        assertFalse(File(part, "Album/tief/neu.txt").exists())
+    }
+
+    @Test
     fun legacyFormatSevenOpens() {
         // format 7 has no configuration file: the key file names the version, the content uses the older ciphers
         val folder = temp.newFolder("alt")
@@ -245,13 +270,13 @@ class VaultCompatibilityTest {
         val cryptor = org.cryptomator.cryptolib.v1.CryptorProviderImpl().provide(masterkey.copy(), random)
         VaultFileSystem(LocalVaultStorage(folder), OpenedVault(cryptor, 7, 220)).apply {
             createRoot()
-            upload(listOf(File(temp.newFolder("lokal"), "a.txt").apply { writeText("sieben") }), "/", { false }, {})
+            upload(listOf(File(temp.newFolder("lokal"), "a.txt").apply { writeText("sieben") }), "/", SkippedFiles.NONE, { false }, {})
         }
         val opened = VaultAccess.open(LocalVaultStorage(folder), PASSWORD)
         assertEquals(7, opened.format)
         val vault = VaultFileSystem(LocalVaultStorage(folder), opened)
         val out = temp.newFolder("raus")
-        vault.download(vault.listFiles("/"), out, { false }, {})
+        vault.download(vault.listFiles("/"), out, SkippedFiles.NONE, { false }, {})
         assertEquals("sieben", File(out, "a.txt").readText())
         assertTrue(VaultAccess.isVault(LocalVaultStorage(folder).list("")!!))
     }

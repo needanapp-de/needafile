@@ -103,6 +103,7 @@ fun ExportBackupFlow(onDismiss: () -> Unit) {
         onDismiss = { if (!isWorking) onDismiss() },
         confirmEnabled = canSave,
         icon = Icons.Outlined.SettingsBackupRestore,
+        wide = true,
     ) {
         SectionChoice(BackupSection.entries, sections, enabled = !isWorking)
         Spacer(Modifier.height(12.dp))
@@ -261,6 +262,7 @@ private fun RestoreDialog(contents: BackupContents, onDismiss: () -> Unit, onRes
         confirmEnabled = sections.isNotEmpty() && !isWorking,
         isDestructive = true,
         icon = Icons.Outlined.SettingsBackupRestore,
+        wide = true,
     ) {
         if (contents.created > 0) {
             val created = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(contents.created))

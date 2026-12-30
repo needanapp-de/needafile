@@ -717,7 +717,10 @@ fun HomeScreen(activity: HomeActivity, model: FileBrowserModel, themeSettings: T
                 onSubPage = { settingsSubPage = it },
                 contentPadding = padding,
                 nestedScrollConnection = pillScroll.nestedScrollConnection,
-                onSettingsChanged = { model.refresh() },
+                onSettingsChanged = {
+                    model.syncRecentFolders()
+                    model.refresh()
+                },
                 onBackupRestored = {
                     model.reloadTabs()
                     activity.recreate()

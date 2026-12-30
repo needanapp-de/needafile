@@ -12,6 +12,7 @@ import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -20,11 +21,13 @@ import androidx.compose.ui.unit.dp
 import de.needanapp.design.components.CardAction
 import de.needanapp.design.components.CardMenu
 import de.needanapp.design.components.ConfirmDialog
+import de.needanapp.design.components.DialogFact
 import de.needanapp.design.components.FloatingItemCard
 import de.needanapp.design.components.PillAction
 import de.needanapp.design.components.PillBar
 import de.needanapp.design.components.TextInputDialog
 import de.needanapp.needafile.R
+import de.needanapp.needafile.core.formatCount
 import de.needanapp.needafile.remote.RemoteServersStore
 import de.needanapp.needafile.remote.ServerCategoriesStore
 import de.needanapp.needafile.remote.ServerCategory
@@ -83,7 +86,7 @@ fun CategoryDialogs(dialog: CategoryDialog?, onDismiss: () -> Unit, onChanged: (
 
         is CategoryDialog.Delete -> ConfirmDialog(
             title = stringResource(R.string.server_category_delete_title),
-            message = stringResource(R.string.server_category_delete_question, dialog.category.name),
+            message = stringResource(R.string.server_category_delete_message),
             confirmLabel = stringResource(R.string.delete),
             onConfirm = {
                 ServerCategoriesStore.delete(context, dialog.category.id)
@@ -92,6 +95,13 @@ fun CategoryDialogs(dialog: CategoryDialog?, onDismiss: () -> Unit, onChanged: (
             onDismiss = onDismiss,
             isDestructive = true,
             icon = Icons.Outlined.Delete,
+            caption = dialog.category.name,
+            facts = listOf(
+                DialogFact(
+                    stringResource(R.string.fact_servers_inside),
+                    remember(dialog) { RemoteServersStore.getServers(context).count { it.category == dialog.category.id } }.formatCount(),
+                ),
+            ),
         )
     }
 }

@@ -48,6 +48,7 @@ import de.needanapp.design.components.CardAction
 import de.needanapp.design.components.CardActionGroup
 import de.needanapp.design.components.CardMenu
 import de.needanapp.design.components.ConfirmDialog
+import de.needanapp.design.components.DialogFact
 import de.needanapp.design.components.EmptyState
 import de.needanapp.design.components.FloatingItemCard
 import de.needanapp.design.components.SignalButton
@@ -57,6 +58,7 @@ import de.needanapp.needafile.base.BaseActivity
 import de.needanapp.needafile.core.EXTRA_FILE_PATH
 import de.needanapp.needafile.core.FileEntry
 import de.needanapp.needafile.core.deleteFiles
+import de.needanapp.needafile.core.existingFileFacts
 import de.needanapp.needafile.core.inBackground
 import de.needanapp.needafile.core.runOnMainThread
 import de.needanapp.needafile.core.setAs
@@ -432,8 +434,8 @@ private fun ImagePager(
 
     confirmDelete?.let { image ->
         ConfirmDialog(
-            title = stringResource(R.string.delete),
-            message = stringResource(R.string.deletion_confirmation, stringResource(R.string.quoted_name, image.name)),
+            title = stringResource(R.string.delete_image_question),
+            message = null,
             confirmLabel = stringResource(R.string.delete),
             onConfirm = {
                 confirmDelete = null
@@ -442,6 +444,9 @@ private fun ImagePager(
             onDismiss = { confirmDelete = null },
             isDestructive = true,
             icon = Icons.Outlined.Delete,
+            caption = image.name,
+            facts = image.path?.let { existingFileFacts(File(it)) }.orEmpty() +
+                DialogFact(stringResource(R.string.fact_reversible), stringResource(R.string.fact_no), isWarning = true),
         )
     }
 }

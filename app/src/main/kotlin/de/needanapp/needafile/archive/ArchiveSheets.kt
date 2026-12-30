@@ -33,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -346,18 +345,18 @@ fun ArchivePasswordPrompt(path: String, isWrong: Boolean, onPassword: (String) -
     }
 
     ContentDialog(
-        title = path.getFilenameFromPath(),
+        title = stringResource(R.string.archive_password_title),
         confirmLabel = stringResource(R.string.ok),
         onConfirm = ::confirm,
         onDismiss = onCancel,
         confirmEnabled = password.isNotEmpty(),
         icon = Icons.Outlined.Lock,
+        caption = path.getFilenameFromPath(),
     ) {
-        Text(
-            stringResource(if (isWrong) R.string.archive_wrong_password_retry else R.string.archive_password_required),
-            color = if (isWrong) MaterialTheme.colorScheme.error else Color.Unspecified,
-        )
-        Spacer(Modifier.height(12.dp))
+        if (isWrong) {
+            Text(stringResource(R.string.archive_wrong_password_retry), color = MaterialTheme.colorScheme.error)
+            Spacer(Modifier.height(8.dp))
+        }
         SecretTextField(
             password,
             { password = it },

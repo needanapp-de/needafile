@@ -28,6 +28,7 @@ import de.needanapp.design.components.SignalButton
 import de.needanapp.design.components.TextFieldRow
 import de.needanapp.needafile.R
 import de.needanapp.needafile.core.displayPath
+import de.needanapp.needafile.core.existingFileFacts
 import de.needanapp.needafile.core.isAValidFilename
 import de.needanapp.needafile.files.FolderPick
 import de.needanapp.needafile.files.FolderPickerSheet
@@ -79,12 +80,14 @@ fun SaveAsSheet(name: String, folder: String, onDismiss: () -> Unit, onSave: (pa
     replacing?.let { path ->
         ConfirmDialog(
             title = stringResource(R.string.replace_file_title),
-            message = stringResource(R.string.replace_file_question, File(path).name),
+            message = stringResource(R.string.replace_file_message),
             confirmLabel = stringResource(R.string.replace),
             onConfirm = { onSave(path) },
             onDismiss = { replacing = null },
             isDestructive = true,
             icon = Icons.Outlined.Autorenew,
+            caption = File(path).name,
+            facts = existingFileFacts(File(path)),
         )
     }
 }
