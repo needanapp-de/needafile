@@ -856,4 +856,25 @@
     <string name="resize_from">now %1$d × %2$d</string>
     <string name="delete_server_message">Only the connection is deleted, the files on the server stay as they are.</string>
     <string name="server_category_delete_message">The servers in it are kept and then listed under “No category”.</string>
+    <!-- renaming one item -->
+    <string name="rename_part_name">Name</string>
+    <string name="rename_part_extension">Extension</string>
+    <string name="rename_part_both">Both</string>
+    <string name="rename_tool_insert">Insert</string>
+    <string name="rename_tool_clean_up">Tidy up</string>
+    <string name="rename_insert_today">Today</string>
+    <string name="rename_insert_modified">Date modified</string>
+    <string name="rename_insert_number">Number</string>
+    <string name="rename_insert_folder">Folder name</string>
+    <string name="rename_clean_counter">without (1)</string>
+    <string name="rename_clean_umlauts">ä → ae</string>
+    <string name="rename_clean_spaces">Spaces → _</string>
+    <string name="rename_clean_lower">lower case</string>
+    <string name="rename_clean_upper">UPPER CASE</string>
+    <string name="rename_no_extension">none</string>
+    <string name="rename_extension_warning">The extension tells apps what is in the file. The content stays %1$s and may no longer open afterwards.</string>
+    <plurals name="rename_replace_hits">
+        <item quantity="one">Replace %d match</item>
+        <item quantity="other">Replace %d matches</item>
+    </plurals>
 </resources>

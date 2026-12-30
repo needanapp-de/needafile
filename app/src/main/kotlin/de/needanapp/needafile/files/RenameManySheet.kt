@@ -68,7 +68,7 @@ fun RenameManySheet(items: List<FileEntry>, operations: FileOperations, onDismis
 
     val newNames = remember(items, mode, text, atStart, find, replaceWith, template, dates) {
         items.mapIndexed { index, item ->
-            val (base, extension) = item.nameParts()
+            val (base, extension) = NameParts.of(item.name, item.isDirectory)
             val newBase = when (mode) {
                 RenameMode.ADD -> if (atStart) text + base else base + text
                 RenameMode.REPLACE -> if (find.isEmpty()) base else base.replace(find, replaceWith)
@@ -138,12 +138,6 @@ fun RenameManySheet(items: List<FileEntry>, operations: FileOperations, onDismis
             }
         }
     }
-}
-
-/** Name and extension (with its dot); folders and dot files have none. */
-private fun FileEntry.nameParts(): Pair<String, String> {
-    val dot = name.lastIndexOf('.')
-    return if (isDirectory || dot <= 0) name to "" else name.substring(0, dot) to name.substring(dot)
 }
 
 /** Names that are already taken in the folder, or twice in the plan, get " (2)", " (3)" … */

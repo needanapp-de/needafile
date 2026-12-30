@@ -1,0 +1,4 @@
+• Umbenennen: Wähle, ob du den Namen, die Endung oder beides änderst. Der andere Teil ist geschützt, und bei einer neuen Endung kommt ein Hinweis.
+• „Einfügen“ setzt Datum, Nummer oder Ordnername in den Namen.
+• „Aufräumen“ ersetzt Leerzeichen und Umlaute, entfernt „(1)“ und schreibt klein oder groß.
+• „Ersetzen“ tauscht Text im Namen aus.

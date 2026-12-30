@@ -10,7 +10,6 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Dns
-import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.EnhancedEncryption
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.InsertDriveFile
@@ -307,28 +306,9 @@ private fun NewItemDialog(isFolder: Boolean, parent: String, model: FileBrowserM
     )
 }
 
-@Composable
-private fun RenameDialog(item: FileEntry, model: FileBrowserModel, operations: FileOperations, onDismiss: () -> Unit) {
-    val parent = item.path.substringBeforeLast('/')
-    val extensionStart = item.name.lastIndexOf('.').takeIf { !item.isDirectory && it > 0 } ?: item.name.length
-    TextInputDialog(
-        title = stringResource(if (item.isDirectory) R.string.rename_folder else R.string.rename_file),
-        label = stringResource(R.string.filename),
-        initialValue = item.name,
-        confirmLabel = stringResource(R.string.rename),
-        onConfirm = { name -> if (name != item.name) operations.renameTo(item, name) },
-        onDismiss = onDismiss,
-        validate = { operations.validateNewName(parent, it, currentName = item.name) },
-        selectUntil = extensionStart,
-        icon = Icons.Outlined.DriveFileRenameOutline,
-        caption = listOfNotNull(if (item.isDirectory) null else item.size.formatSize(), model.placeTrail(parent)).joinToString("\n"),
-        facts = { name -> nameFacts(name, isFree = name.trim() != item.name && operations.validateNewName(parent, name, item.name) == null) },
-    )
-}
-
 /** What is told about a [name] while it is typed: how much of the longest possible name it takes, and that it is free. */
 @Composable
-private fun nameFacts(name: String, isFree: Boolean): List<DialogFact> {
+internal fun nameFacts(name: String, isFree: Boolean): List<DialogFact> {
     val bytes = name.trim().toByteArray().size
     if (bytes == 0) return emptyList()
     return listOfNotNull(

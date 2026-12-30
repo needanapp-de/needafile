@@ -1,0 +1,4 @@
+• Renaming: choose whether to change the name, the extension or both. The other part is protected, and a new extension comes with a note.
+• “Insert” puts a date, number or the folder’s name into the name.
+• “Tidy up” replaces spaces and umlauts, removes “(1)” and writes in lower or upper case.
+• “Replace” swaps text in the name.
