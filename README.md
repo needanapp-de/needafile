@@ -16,7 +16,7 @@ network, in the modern Material 3 Expressive look.
 
 [F-Droid repo](https://apps.needanapp.de) · [Download (APK)](https://github.com/needanapp-de/needafile/releases/latest) ·
 Android 12 and newer · License [GPL-3.0](LICENSE) ·
-Publisher needanapp.de
+Publisher [kiezfuchs.de](https://kiezfuchs.de)
 
 **Languages:** English, with German supported in the app as a second language. needafile follows the system
 language; on Android 13 and newer you can also choose it for needafile alone in the system settings.
