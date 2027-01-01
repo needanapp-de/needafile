@@ -425,6 +425,7 @@ private fun Pane(
                         state = listState,
                         modifier = Modifier.fillMaxSize().dragSelection(drag, marks::setTo, shown, listState, listState::keyAt, top = 0.dp, bottom = 0.dp),
                     ) {
+                        topAnchor()
                         if (canGoUp) {
                             item(key = "up") { UpRow(onUp) }
                         }

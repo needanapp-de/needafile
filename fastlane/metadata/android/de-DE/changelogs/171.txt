@@ -1,0 +1,1 @@
+Ordner öffnen sich wieder ganz oben. Seit 0.113.1 konnte die Liste in der Mitte oder am Ende beginnen. Gehst du zurück, zeigen Liste, Raster und Galerie wie bisher die Stelle, an der du warst.

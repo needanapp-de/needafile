@@ -276,6 +276,7 @@ fun FileBrowserPage(
                             .dragSelection(drag, model::setSelection, order, gridState, { gridState.keyAt(it, sidePx) }, top, coveredBelow)
                             .nestedScroll(nestedScrollConnection),
                     ) {
+                        topAnchor()
                         model.lockedVault?.let { location ->
                             item(span = { GridItemSpan(maxLineSpan) }) { LockedVaultBanner(onUnlock = { model.requestVaultUnlock(location) }) }
                         }
@@ -358,6 +359,7 @@ fun FileBrowserPage(
                             .dragSelection(drag, model::setSelection, order, listState, listState::keyAt, top, coveredBelow)
                             .nestedScroll(nestedScrollConnection),
                     ) {
+                        topAnchor()
                         if (!isSearching) {
                             model.lockedVault?.let { location ->
                                 item(key = "vault_banner") { LockedVaultBanner(onUnlock = { model.requestVaultUnlock(location) }) }

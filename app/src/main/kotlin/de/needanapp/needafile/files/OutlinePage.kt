@@ -155,6 +155,7 @@ fun OutlinePage(
                         .dragSelection(drag, model::setSelection, order, listState, listState::keyAt, top, coveredBelow)
                         .nestedScroll(nestedScrollConnection),
                 ) {
+                    topAnchor()
                     model.lockedVault?.let { location ->
                         item(key = "vault_banner") { LockedVaultBanner(onUnlock = { model.requestVaultUnlock(location) }) }
                     }

@@ -137,6 +137,7 @@ fun TablePage(
                         .dragSelection(drag, model::setSelection, rows, listState, listState::keyAt, top, coveredBelow)
                         .nestedScroll(nestedScrollConnection),
                 ) {
+                    topAnchor()
                     model.lockedVault?.let { location ->
                         item(key = "vault_banner") { LockedVaultBanner(onUnlock = { model.requestVaultUnlock(location) }) }
                     }

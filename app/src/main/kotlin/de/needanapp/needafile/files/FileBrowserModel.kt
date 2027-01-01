@@ -303,7 +303,8 @@ class FileBrowserModel : ViewModel() {
         else -> File(path).isDirectory
     }
 
-    fun open(path: String) {
+    /** Opens [path] at its top; going back up to a folder ([keepScroll]) it shows where it was left. */
+    fun open(path: String, keepScroll: Boolean = false) {
         val activity = activity ?: return
 
         // the asking app gets file URIs, server and archive files have none
@@ -313,6 +314,7 @@ class FileBrowserModel : ViewModel() {
 
         val newPath = path.trimEnd('/').ifEmpty { "/" }
         if (newPath != currentPath) {
+            if (!keepScroll && !currentPath.startsWith("${newPath.trimEnd('/')}/")) scrollPositions.remove(newPath)
             selection.clear()
             closeSearch()
             // a vault turned down before asks again when its folder is opened anew
@@ -624,8 +626,8 @@ class FileBrowserModel : ViewModel() {
         val path = currentPath.trimEnd('/')
         if (path.length <= root.length) {
             when {
-                currentPath.isArchivePath() -> open(parentFolder(currentPath.getArchiveLocation()))
-                currentPath.isVaultPath() -> open(parentFolder(currentPath.getVaultLocation()))
+                currentPath.isArchivePath() -> open(parentFolder(currentPath.getArchiveLocation()), keepScroll = true)
+                currentPath.isVaultPath() -> open(parentFolder(currentPath.getVaultLocation()), keepScroll = true)
                 else -> return false
             }
             return true
